@@ -1,0 +1,129 @@
+# ToolNest Deployment & Operations Guide
+
+ToolNest runs two coordinated Node.js services behind a reverse proxy or Next.js rewrite proxy:
+
+1. **Frontend (`frontend/`)** — Next.js 16 App Router (`next start` on port `3000`). Processes all PDF, image, and text files locally in the browser and proxies `/api/*` to the backend via `BACKEND_INTERNAL_URL`.
+2. **Backend (`backend/`)** — Express 5 API server (`server.js` on port `4000`) backed by SQLite (`node:sqlite`, WAL mode) for authentication sessions, user-owned saved presets, and minimal metadata history.
+
+---
+
+## 1. Environment Variables & Security
+
+Copy the example files (never commit populated `.env` files):
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
+```
+
+### Mandatory Production Backend Variables
+
+- `NODE_ENV=production`
+- `SESSION_SECRET`: 32+ random bytes (startup fails fast if missing or under 32 chars).
+- `CSRF_SECRET`: 32+ random bytes (startup fails fast if missing or under 32 chars).
+- `DATABASE_PATH`: Absolute path inside a mounted persistent volume (e.g. `/var/data/toolnest/toolnest.db`). Never place in `/tmp` or ephemeral container filesystems.
+- `CORS_ORIGIN`: Exact production HTTPS origin(s), comma-separated (e.g. `https://toolnest.example.com`).
+- `COOKIE_SECURE=true` and `TRUST_PROXY=1` when TLS terminates at an upstream reverse proxy (Nginx, Caddy, Cloudflare, AWS ALB).
+- `COOKIE_SAME_SITE=lax` (recommended when frontend serves `/api/*` via same-origin proxy or Next.js `rewrites()`).
+
+### Mandatory Production Frontend Variables
+
+- `NEXT_PUBLIC_SITE_URL=https://toolnest.example.com` (used for canonical URLs, Open Graph, `sitemap.xml`, and `robots.txt`).
+- `BACKEND_INTERNAL_URL=http://127.0.0.1:4000` (internal URL for Next.js `/api/*` proxy rewrites).
+
+---
+
+## 2. Database Migrations & Persistent Storage
+
+SQLite schema migrations live under `backend/db/migrations/` and are tracked in the `schema_migrations` table.
+
+Run migrations explicitly before starting a new release:
+
+```bash
+npm --prefix backend run migrate
+```
+
+`backend/server.js` also executes `runMigrations(db)` safely during boot inside `BEGIN IMMEDIATE` transactions. Mount persistent storage at the directory configured in `DATABASE_PATH` so `*.db`, `*-wal`, and `*-shm` files remain on durable disk across restarts and redeploys.
+
+---
+
+## 3. Build & Start Commands
+
+Install dependencies:
+
+```bash
+npm --prefix backend ci --omit=dev
+npm --prefix frontend ci
+```
+
+Build frontend production bundle:
+
+```bash
+npm --prefix frontend run build
+```
+
+Start services cleanly (e.g. systemd / Docker Compose / supervisor):
+
+```bash
+# Service 1: Backend API
+PORT=4000 npm --prefix backend run start
+
+# Service 2: Next.js Frontend
+PORT=3000 npm --prefix frontend run start
+```
+
+### Reverse Proxy / HTTPS Notes
+
+- Terminate TLS 1.2+ at Nginx/Caddy and forward `X-Forwarded-Proto: https` and `X-Forwarded-For` to both apps, or route `/api/*` directly to Express on `:4000` and all other paths to Next.js on `:3000`.
+- Keep frontend and API on the same public origin (`https://toolnest.example.com`) so `HttpOnly; SameSite=Lax; Secure` cookies work cleanly without third-party cookie blocking.
+
+---
+
+## 4. Health Checks & Graceful Shutdown
+
+- **Liveness**: `GET /api/health` -> `200 { "status": "ok" }`
+- **Readiness**: `GET /api/ready` -> `200 { "status": "ready", "database": "connected", "migrationsCount": ... }` (`503` if DB probe or migrations fail)
+- **Graceful Shutdown**: `backend/server.js` traps `SIGINT` and `SIGTERM`, stops accepting new connections via `server.close()`, closes the SQLite handle cleanly (flushing WAL), and exits cleanly within 10s.
+
+---
+
+## 5. SQLite Backup & Restore
+
+Never copy a live WAL-mode SQLite file with plain `cp` while writes are occurring. Use SQLite's online `.backup` API:
+
+### Online Backup
+
+```bash
+mkdir -p /var/backups/toolnest
+sqlite3 /var/data/toolnest/toolnest.db ".backup '/var/backups/toolnest/toolnest-$(date +%F-%H%M).db'"
+```
+
+Verify backup integrity:
+
+```bash
+sqlite3 /var/backups/toolnest/toolnest-latest.db "PRAGMA integrity_check;"
+```
+
+### Restore Procedure
+
+1. Stop the backend cleanly (`SIGTERM`) so all connections flush:
+   ```bash
+   systemctl stop toolnest-backend
+   ```
+2. Remove stale `-wal` and `-shm` sidecar files alongside the target DB, then copy the verified backup:
+   ```bash
+   rm -f /var/data/toolnest/toolnest.db-wal /var/data/toolnest/toolnest.db-shm
+   cp /var/backups/toolnest/toolnest-latest.db /var/data/toolnest/toolnest.db
+   ```
+3. Run migrations (no-op if schema matches) and restart:
+   ```bash
+   npm --prefix backend run migrate
+   systemctl start toolnest-backend
+   curl -fsS http://127.0.0.1:4000/api/ready
+   ```
+
+---
+
+## 6. Billing Status
+
+Pro Workspace billing is **not enabled** in this release (`/pricing` displays Pro as unavailable / coming soon and all users default to server-assigned `plan_tier = 'free'`). Before activating paid plans, add a payment provider integration (e.g., Stripe Checkout, Customer Portal, webhook signature verification, idempotent webhook processing table, and server-derived entitlements).

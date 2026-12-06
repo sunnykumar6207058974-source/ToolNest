@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --background: #F2ECE0;
+  --surface: #F4F4EF;
+  --surface-raised: #FAF9F6;
+  --text: #0A0908;
+  --text-secondary: #57524B;
+  --muted: #B3AFA4;
+  --brown: #614035;
+  --red: #9C1F12;
+  --blue-gray: #5F778A;
+  --terracotta: #A56041;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+
+  --color-background: #F2ECE0;
+  --color-surface: #F4F4EF;
+  --color-surface-raised: #FAF9F6;
+  --color-ink: #0A0908;
+  --color-ink-secondary: #57524B;
+  --color-muted: #B3AFA4;
+  --color-brown: #614035;
+  --color-red: #9C1F12;
+  --color-blue-gray: #5F778A;
+  --color-terracotta: #A56041;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--background);
+  color: var(--text);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: rgba(165, 96, 65, 0.22);
+  color: #0A0908;
+}
+
+/* Shared keyboard treatment for workbenches and forms. */
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #A56041;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

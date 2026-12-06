@@ -1,0 +1,55 @@
+name: ToolNest CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Install backend dependencies
+        run: npm --prefix backend ci
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Run database migration smoke check
+        env:
+          DATABASE_PATH: /tmp/toolnest-ci-migrate.sqlite
+        run: npm --prefix backend run migrate
+
+      - name: Run backend integration tests
+        run: npm --prefix backend test
+
+      - name: Run frontend unit tests
+        run: npm --prefix frontend test
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run ESLint
+        run: npm --prefix frontend run lint
+
+      - name: Build Next.js production bundle
+        env:
+          NEXT_PUBLIC_SITE_URL: https://toolnest.example.com
+          BACKEND_INTERNAL_URL: http://127.0.0.1:4000
+        run: npm --prefix frontend run build
+
+      - name: Install Playwright browser
+        run: npm --prefix frontend exec playwright install chromium
+
+      - name: Run Playwright E2E suite
+        env:
+          PLAYWRIGHT_HOST: 127.0.0.1
+        run: npm --prefix frontend run test:e2e

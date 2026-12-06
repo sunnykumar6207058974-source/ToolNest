@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+build/
+.env
+backend/.env
+frontend/.env.local
+backend/data/*.db*
+backend/data/*.sqlite*
+frontend/tsconfig.tsbuildinfo
+frontend/playwright-report/
+frontend/test-results/
+frontend/.e2e-screenshots/
+.DS_Store
