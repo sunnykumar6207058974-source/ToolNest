@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
+import { resolveSiteUrl } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -21,9 +22,7 @@ const newsreader = Newsreader({
   weight: ["400", "500"],
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
-  "http://localhost:3000";
+const siteUrl = resolveSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -36,6 +35,13 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/brand-logo-minimal.jpg", type: "image/jpeg" },
+    ],
+    apple: "/brand-logo-minimal.jpg",
+  },
   openGraph: {
     type: "website",
     siteName: "ToolNest",
@@ -43,6 +49,14 @@ export const metadata: Metadata = {
     description:
       "Warm, browser-first PDF, image, and text tools built for everyday work with on-device processing.",
     url: "/",
+    images: [
+      {
+        url: "/brand-logo-minimal.jpg",
+        width: 1024,
+        height: 1024,
+        alt: "ToolNest",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",

@@ -234,6 +234,15 @@ test("production config requires strong secrets and rejects missing values", () 
       }),
     /CSRF_SECRET/
   );
+  const normalized = loadConfig({
+    CORS_ORIGIN: "https://app.example.com/, https://www.example.com/",
+    TRUST_PROXY: "2",
+  });
+  assert.deepEqual(normalized.allowedOrigins, [
+    "https://app.example.com",
+    "https://www.example.com",
+  ]);
+  assert.equal(normalized.trustProxy, 2);
 });
 
 test("health, auth security, CSRF, session persistence, presets CRUD, ownership, history privacy, and disk persistence", async () => {

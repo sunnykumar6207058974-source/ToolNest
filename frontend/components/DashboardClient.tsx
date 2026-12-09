@@ -614,7 +614,7 @@ function DashboardWorkspace({ session }: { session: ReturnType<typeof useAuth> }
                 href="/pricing"
                 className="mt-5 inline-flex rounded-full border border-[#B3AFA4]/70 bg-[#F2ECE0] px-4 py-2 text-xs font-medium text-[#0A0908] transition-colors hover:border-[#614035]"
               >
-                Compare Free & Coming Soon Plans
+                Compare Free &amp; Pro Plans
               </Link>
             </section>
           )}

@@ -33,7 +33,7 @@ function formatPublicUser(row) {
   };
 }
 
-export function createAuthController(db, config) {
+export function createAuthController(db, config, { proAvailable = false } = {}) {
   const findUserByEmailStmt = db.prepare(`
     SELECT id, name, email, password_hash, plan_tier, created_at
     FROM users
@@ -113,7 +113,7 @@ export function createAuthController(db, config) {
         user: req.user,
         entitlements: {
           planTier: req.user?.planTier ?? "free",
-          proAvailable: false,
+          proAvailable: Boolean(proAvailable),
         },
         csrfToken,
       });

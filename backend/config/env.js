@@ -31,10 +31,31 @@ function parseOriginList(raw) {
   const base = raw
     ? raw
         .split(",")
-        .map((item) => item.trim())
+        .map((item) => {
+          const trimmed = item.trim().replace(/\/+$/, "");
+          if (!trimmed) return "";
+          try {
+            return new URL(trimmed).origin;
+          } catch {
+            return trimmed;
+          }
+        })
         .filter(Boolean)
     : ["http://localhost:3000", "http://127.0.0.1:3000"];
   return Array.from(new Set(base));
+}
+
+function parseTrustProxy(raw) {
+  if (raw === "false" || raw === "0") {
+    return false;
+  }
+  if (raw) {
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  return 1;
 }
 
 function parsePositiveInt(raw, fallback) {
@@ -95,7 +116,7 @@ export function loadConfig(overrides = {}) {
     cookieSameSite,
     sessionTtlDays: parsePositiveInt(env.SESSION_TTL_DAYS, 14),
     bcryptRounds: parsePositiveInt(env.BCRYPT_ROUNDS, isProduction ? 12 : 10),
-    trustProxy: env.TRUST_PROXY === "false" || env.TRUST_PROXY === "0" ? false : 1,
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
     authRateLimitMax: parsePositiveInt(env.AUTH_RATE_LIMIT_MAX, 20),
     authRateLimitWindowMs: parsePositiveInt(env.AUTH_RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
     apiRateLimitMax: parsePositiveInt(env.API_RATE_LIMIT_MAX, 300),

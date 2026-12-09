@@ -139,3 +139,66 @@ test('one-time order checkout, verification, replay protection, and webhook capt
   assert.equal(db.prepare('SELECT status,payment_id FROM pro_orders WHERE id=?').get('order_wh_2').status,'paid');
  }finally{db.close();}
 });
+
+test('public plan endpoint returns live pricing and webhook uses plan duration after restart',async()=>{
+ const express=(await import('express')).default;
+ const http=(await import('node:http')).default;
+ const {PassThrough}=await import('node:stream');
+ const {errorHandler}=await import('../middleware/errorHandler.js');
+ const dispatch=(app,method,urlPath,body=undefined,headers={})=>new Promise((resolve,reject)=>{
+  const socket=new PassThrough();
+  Object.assign(socket,{remoteAddress:'127.0.0.1',encrypted:false,destroy(){socket.end();}});
+  const req=new http.IncomingMessage(socket);
+  req.method=method;req.url=urlPath;req.headers={host:'127.0.0.1:4000',...headers};
+  if(body!==undefined){
+   const raw=Buffer.isBuffer(body)?body:Buffer.from(JSON.stringify(body),'utf8');
+   if(!req.headers['content-type']) req.headers['content-type']='application/json';
+   req.headers['content-length']=String(raw.length);
+   req.push(raw);
+  }
+  req.push(null);
+  const res=new http.ServerResponse(req);
+  const chunks=[];let settled=false;
+  res.assignSocket(socket);
+  res.write=c=>{chunks.push(Buffer.isBuffer(c)?c:Buffer.from(c));return true;};
+  res.end=c=>{if(c)chunks.push(Buffer.isBuffer(c)?c:Buffer.from(c));if(!settled){settled=true;const text=Buffer.concat(chunks).toString('utf8');resolve({status:res.statusCode,data:text?JSON.parse(text):null});}return res;};
+  try{app(req,res,e=>{if(e&&!settled){settled=true;reject(e);}});}catch(e){if(!settled){settled=true;reject(e);}}
+ });
+ const db=openDatabase(':memory:');runMigrations(db);
+ try{
+  db.prepare("INSERT INTO users VALUES ('u','Owner','owner@test.test','hash','free','now','now')").run();
+  db.prepare("INSERT INTO pro_workspaces VALUES ('w','u','Workspace')").run();
+  db.prepare("INSERT INTO pro_members VALUES ('w','u','owner')").run();
+  db.prepare("INSERT INTO pro_billing VALUES ('w',NULL,'none',0,0)").run();
+  db.prepare("INSERT INTO pro_orders VALUES ('order_yearly','w',299900,'INR','created',NULL,'now',NULL)").run();
+
+  const env={RAZORPAY_KEY_ID:' rzp_test_trim ',RAZORPAY_KEY_SECRET:' secret_trim ',RAZORPAY_PLAN_ID:' plan_yearly ',RAZORPAY_WEBHOOK_SECRET:' wh_trim ',PRO_WORKSPACE_SEATS:'7'};
+  const transport=async(url)=>{
+   if(url.endsWith('/plans/plan_yearly')) return {ok:true,json:async()=>({id:'plan_yearly',period:'yearly',interval:1,item:{name:'Pro Annual',amount:299900,currency:'INR'}})};
+   if(url.endsWith('/payments/pay_yearly')) return {ok:true,json:async()=>({id:'pay_yearly',order_id:'order_yearly',amount:299900,currency:'INR',status:'captured',method:'upi'})};
+   return {ok:false,json:async()=>({})};
+  };
+
+  // Fresh service instance has empty cachedPlan before webhook arrives
+  const service=createProService(db,env,transport);
+  const app=express();
+  app.post('/api/billing/razorpay/webhook',express.raw({type:'application/json'}),service.webhook);
+  app.get('/api/pro/plan',service.planInfo);
+  app.use(errorHandler);
+
+  const whBody=Buffer.from(JSON.stringify({payload:{payment:{entity:{id:'pay_yearly',order_id:'order_yearly'}}}}));
+  const whSig=crypto.createHmac('sha256','wh_trim').update(whBody).digest('hex');
+  const whRes=await dispatch(app,'POST','/api/billing/razorpay/webhook',whBody,{'x-razorpay-signature':whSig,'x-razorpay-event-id':'evt_yearly_1'});
+  assert.equal(whRes.status,200);
+  const billingRow=db.prepare('SELECT * FROM pro_billing WHERE workspace_id=?').get('w');
+  assert.equal(billingRow.status,'active');
+  assert.ok(billingRow.current_end>Math.floor(Date.now()/1000)+300*86400);
+
+  const planRes=await dispatch(app,'GET','/api/pro/plan');
+  assert.equal(planRes.status,200);
+  assert.equal(planRes.data.enabled,true);
+  assert.equal(planRes.data.seats,7);
+  assert.equal(planRes.data.plan.amount,299900);
+  assert.equal(planRes.data.plan.period,'yearly');
+ }finally{db.close();}
+});

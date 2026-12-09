@@ -207,7 +207,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "What is the difference between Free and Pro plans?",
     answer:
-      "All five core tools, account presets, and workspace activity history are free today. Image Pack Studio is in free beta. Pro supports synced image-pack recipes, shared logo kits, and teams. Checkout awaits final pricing and Razorpay configuration. You can register interest without paying.",
+      "All five core tools, account presets, and workspace activity history are free today. Image Pack Studio is in free beta. Pro Workspace unlocks synced image-pack recipes, shared logo brand kits, and team access via Razorpay.",
   },
 ];
 
@@ -238,12 +238,4 @@ export function filterTools(query: string, category: ToolCategory | "All"): Tool
 
     return haystack.includes(normalized);
   });
-}
-
-export function getToolById(id: string): ToolItem {
-  const found = TOOLS.find((tool) => tool.id === id);
-  if (!found) {
-    throw new Error(`Unknown tool id: ${id}`);
-  }
-  return found;
 }

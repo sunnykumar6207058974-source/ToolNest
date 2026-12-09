@@ -1,8 +1,7 @@
 import type { MetadataRoute } from "next";
+import { resolveSiteUrl } from "@/lib/site";
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
-  "http://localhost:3000";
+const siteUrl = resolveSiteUrl();
 
 const PUBLIC_ROUTES = [
   { path: "/workflows", priority: 0.8, changeFrequency: "monthly" as const },

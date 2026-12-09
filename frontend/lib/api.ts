@@ -85,7 +85,55 @@ export class ApiError extends Error {
   }
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
+
+export interface ProPlanDetails {
+  planId: string;
+  name: string;
+  amount: number;
+  currency: string;
+  period: string;
+  interval: number;
+  durationSeconds: number;
+}
+
+export interface ProPlanResponse {
+  enabled: boolean;
+  seats: number;
+  plan: ProPlanDetails | null;
+}
+
+export function formatCurrencyAmount(
+  amountInSmallestUnit: number,
+  currency: string
+): string {
+  const zeroDecimal = new Set(["JPY", "KRW", "VND"]);
+  const major = zeroDecimal.has(currency)
+    ? amountInSmallestUnit
+    : amountInSmallestUnit / 100;
+  const locale = currency === "INR" ? "en-IN" : "en-US";
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: Number.isInteger(major) ? 0 : 2,
+    }).format(major);
+  } catch {
+    return `${currency} ${major}`;
+  }
+}
+
+export function formatBillingInterval(period: string, interval: number): string {
+  const unit =
+    period === "daily"
+      ? "day"
+      : period === "weekly"
+        ? "week"
+        : period === "yearly"
+          ? "year"
+          : "month";
+  return interval > 1 ? `${interval} ${unit}s` : unit;
+}
 
 // Kept strictly in runtime memory (never localStorage) for double-submit CSRF header
 let cachedCsrfToken = "";

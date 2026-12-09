@@ -97,7 +97,8 @@ test.describe("ToolNest Full-Stack E2E", () => {
     }
 
     await page.goto("/pricing");
-    await expect(page.getByText("Checkout opens once pricing and Razorpay configuration are finalized.", { exact: false })).toBeVisible();
+    await expect(page.getByText("₹100", { exact: false }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /Upgrade to Pro/i })).toBeVisible();
     await expect(page.getByRole("button", { name: "Register interest in Pro" })).toBeVisible();
 
     for (const toolRoute of [

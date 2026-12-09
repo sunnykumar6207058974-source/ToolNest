@@ -124,6 +124,18 @@ sqlite3 /var/backups/toolnest/toolnest-latest.db "PRAGMA integrity_check;"
 
 ---
 
-## 6. Billing Status
+## 6. Billing Status & Vercel + Render Split Deployment
 
-Pro Workspace billing is **not enabled** in this release (`/pricing` displays Pro as unavailable / coming soon and all users default to server-assigned `plan_tier = 'free'`). Before activating paid plans, add a payment provider integration (e.g., Stripe Checkout, Customer Portal, webhook signature verification, idempotent webhook processing table, and server-derived entitlements).
+Pro Workspace billing uses **Razorpay** (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_PLAN_ID`, `RAZORPAY_WEBHOOK_SECRET`). When all four variables are set on the backend, `/api/pro/plan` exposes the live Razorpay plan price/interval and `/pricing` + `/pro` enable live UPI/Card/Netbanking and subscription checkout.
+
+### Deploying Frontend on Vercel + Backend on Render
+
+1. **Backend on Render** (using `render.yaml` or a Web Service with Root Directory `backend`):
+   - Requires **Node >= 22.13** (`backend/package.json` specifies `engines.node >= 22.13.0` for built-in `node:sqlite`).
+   - Requires a **Render Paid Plan + Persistent Disk** mounted at `/var/data` (`DATABASE_PATH=/var/data/toolnest.db`). Render's Free tier uses an ephemeral disk and wipes SQLite on restarts/redeploys.
+   - Set `CORS_ORIGIN` to your exact frontend origin(s), e.g. `https://yourdomain.com,https://www.yourdomain.com`, and `TRUST_PROXY=2`.
+   - Point Razorpay Webhooks directly to `https://<your-render-service>.onrender.com/api/billing/razorpay/webhook`.
+2. **Frontend on Vercel**:
+   - Set **Root Directory** to `frontend` in Vercel Project Settings.
+   - Set `BACKEND_INTERNAL_URL` to your Render backend URL (`https://<your-render-service>.onrender.com`) and `NEXT_PUBLIC_SITE_URL` to your public domain (`https://yourdomain.com`).
+   - **Important Vercel Proxy Limit**: Vercel Serverless Functions cap request/response bodies at **4.5 MB** by default (or 20 MiB opt-in via `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` on 4 GB memory). All browser tools (PDF Merge/Compress, Image Compress/Resize, Image Pack, Word Counter) run locally in the browser and are unaffected, while signed-in `/api/files` cloud saves above 4.5 MB through the Vercel proxy will return `413` unless routed to object storage or a non-serverless host.

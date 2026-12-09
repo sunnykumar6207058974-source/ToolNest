@@ -74,10 +74,13 @@ export function createApp({ db, config }) {
   app.use(createAttachSessionMiddleware(db, config));
   app.use("/api", createCsrfMiddleware(config));
 
-  const authController = createAuthController(db, config);
+  const authController = createAuthController(db, config, {
+    proAvailable: pro.enabled,
+  });
   const presetsController = createPresetsController(db);
   const historyController = createHistoryController(db);
 
+  app.get("/api/pro/plan", pro.planInfo);
   app.use("/api/pro", pro.router);
   app.use("/api/auth", createAuthRoutes(authController, authLimiter));
   app.use("/api/presets", createPresetRoutes(presetsController));

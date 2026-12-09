@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function resolveBackendBaseUrl(): string {
-  return (process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:4000").replace(
-    /\/+$/,
-    ""
-  );
+  const raw = (process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:4000").trim();
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withScheme.replace(/\/+$/, "");
 }
 
 async function proxyToBackend(req: NextRequest) {

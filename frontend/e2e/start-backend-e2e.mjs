@@ -14,6 +14,9 @@ const { startServer } = await import(
 );
 
 installMockRazorpay();
+delete process.env.PUBLIC_APP_URL;
+delete process.env.RESEND_API_KEY;
+delete process.env.INVITE_FROM_EMAIL;
 const instance = startServer({
   NODE_ENV: "test",
   HOST: "127.0.0.1",
@@ -24,6 +27,7 @@ const instance = startServer({
   CORS_ORIGIN: "http://127.0.0.1:3105,http://localhost:3105",
   COOKIE_SECURE: "false",
   COOKIE_SAME_SITE: "lax",
+  TRUST_PROXY: "1",
   BCRYPT_ROUNDS: "4",
   AUTH_RATE_LIMIT_MAX: "500",
   API_RATE_LIMIT_MAX: "2000",
