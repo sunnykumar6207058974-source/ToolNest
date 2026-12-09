@@ -12,3 +12,6 @@ frontend/playwright-report/
 frontend/test-results/
 frontend/.e2e-screenshots/
 .DS_Store
+.vercel
+.env.local
+.env.*.local

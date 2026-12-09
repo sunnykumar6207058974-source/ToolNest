@@ -1,0 +1,15 @@
+backend/
+.env
+.env.*
+**/.env*
+*.db*
+*.sqlite*
+.git/
+.vercel/
+node_modules/
+**/node_modules/
+frontend/.next/
+frontend/playwright-report/
+frontend/test-results/
+frontend/.e2e-screenshots/
+frontend/tsconfig.tsbuildinfo
