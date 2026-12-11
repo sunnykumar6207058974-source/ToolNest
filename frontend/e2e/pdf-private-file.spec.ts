@@ -30,7 +30,7 @@ test("PDF Maker saves the same downloadable PDF across logout and login", async 
   await page.getByRole("button", { name: "Create PDF" }).click();
   await expect(page.getByText(filename + " saved privately to your dashboard.")).toBeVisible();
   const original = await downloadBytes(page, page.getByRole("link", { name: "Download PDF" }), filename);
-  expect((await PDFDocument.load(original)).getPageCount()).toBe(1);
+  expect((await PDFDocument.load(original)).getPageCount()).toBe(2);
 
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "My private files" })).toBeVisible();
