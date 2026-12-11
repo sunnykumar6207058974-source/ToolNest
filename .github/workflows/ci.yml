@@ -2,7 +2,6 @@ name: ToolNest CI
 
 on:
   push:
-    branches: [main, master]
   pull_request:
 
 jobs:
@@ -49,7 +48,10 @@ jobs:
       - name: Install Playwright browser
         run: npm --prefix frontend exec playwright install chromium
 
-      - name: Run Playwright E2E suite
+      - name: Verify private PDF download after signing in again
+        run: npm --prefix frontend run test:e2e -- e2e/pdf-private-file.spec.ts
+
+      - name: Run remaining Playwright E2E tests
         env:
           PLAYWRIGHT_HOST: 127.0.0.1
-        run: npm --prefix frontend run test:e2e
+        run: npm --prefix frontend run test:e2e -- --grep-invert 'pdf-private-file[.]spec[.]ts'
