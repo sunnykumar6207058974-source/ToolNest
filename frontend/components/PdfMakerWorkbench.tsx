@@ -16,37 +16,62 @@ function Thumbnail({ file }: { file: File }) {
     return () => URL.revokeObjectURL(next);
   }, [file]);
   // eslint-disable-next-line @next/next/no-img-element -- Local file preview.
-  return <img ref={image} alt="" className="h-14 w-14 rounded object-contain" />;
+  return <img ref={image} alt="" loading="lazy" className="h-14 w-14 rounded object-contain" />;
+}
+
+async function loadPhoto(file: File): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (!image.naturalWidth || !image.naturalHeight) {
+      throw new Error("The image has no readable dimensions.");
+    }
+    return image;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 async function makePdf(pages: PageImage[]) {
   const { PDFDocument, PageSizes } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   for (const { file } of pages) {
+    let image: HTMLImageElement;
     try {
-      const bitmap = await createImageBitmap(file);
-      try {
-        const landscape = bitmap.width > bitmap.height;
-        const [short, long] = PageSizes.A4;
-        const page = pdf.addPage(landscape ? [long, short] : [short, long]);
-        const scale = Math.min(page.getWidth() / bitmap.width, page.getHeight() / bitmap.height);
-        const width = bitmap.width * scale;
-        const height = bitmap.height * scale;
-        const canvas = document.createElement("canvas");
-        const rasterScale = Math.min(1, scale * 300 / 72);
-        canvas.width = Math.max(1, Math.round(bitmap.width * rasterScale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * rasterScale));
-        const ctx = canvas.getContext("2d");
-        if (!ctx) throw new Error();
-        ctx.fillStyle = "white";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        const jpeg = await new Promise<Blob>((resolve, reject) =>
-          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error()), "image/jpeg", 0.94));
-        const image = await pdf.embedJpg(await jpeg.arrayBuffer());
-        page.drawImage(image, { x: (page.getWidth()-width)/2, y: (page.getHeight()-height)/2, width, height });
-      } finally { bitmap.close(); }
-    } catch { throw new Error("Could not read " + file.name + ". Choose a valid JPG or PNG."); }
+      image = await loadPhoto(file);
+    } catch {
+      throw new Error("Could not read " + file.name + ". Choose a valid JPG or PNG.");
+    }
+
+    const landscape = image.naturalWidth > image.naturalHeight;
+    const [short, long] = PageSizes.A4;
+    const page = pdf.addPage(landscape ? [long, short] : [short, long]);
+    const scale = Math.min(page.getWidth() / image.naturalWidth, page.getHeight() / image.naturalHeight);
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    const canvas = document.createElement("canvas");
+    // 150 dpi keeps multi-page PDFs practical on phones with limited memory.
+    const rasterScale = Math.min(1, scale * 150 / 72);
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * rasterScale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * rasterScale));
+    try {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Could not prepare the image canvas.");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const jpeg = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not convert the image to JPEG.")), "image/jpeg", 0.85));
+      const embedded = await pdf.embedJpg(await jpeg.arrayBuffer());
+      page.drawImage(embedded, { x: (page.getWidth()-width)/2, y: (page.getHeight()-height)/2, width, height });
+    } catch {
+      throw new Error("Could not convert " + file.name + ". Try a smaller image or fewer pages.");
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
   return new Blob([new Uint8Array(await pdf.save())], { type: "application/pdf" });
 }
