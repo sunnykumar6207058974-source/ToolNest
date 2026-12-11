@@ -25,3 +25,26 @@ test("PDF Maker exports photos in the selected order with matching page orientat
   await page.getByRole("button", { name: "Remove page 1" }).click();
   await expect(page.getByRole("link", { name: "Download PDF" })).toHaveCount(0);
 });
+
+
+test("PDF Maker creates a multi-photo PDF when createImageBitmap is unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "createImageBitmap", { value: undefined });
+  });
+  await page.goto("/tools/pdf-maker");
+  await page.getByLabel("Add JPG or PNG images").setInputFiles(
+    Array.from({ length: 21 }, (_, index) => ({
+      name: `scan-${index + 1}.png`,
+      mimeType: "image/png",
+      buffer: makePngBuffer({ width: 180, height: 240 }),
+    }))
+  );
+  await page.getByRole("button", { name: "Create PDF" }).click();
+  await expect(page.getByRole("link", { name: "Download PDF" })).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download PDF" }).click(),
+  ]);
+  const pdf = await PDFDocument.load(await readFile((await download.path())!));
+  expect(pdf.getPageCount()).toBe(21);
+});
