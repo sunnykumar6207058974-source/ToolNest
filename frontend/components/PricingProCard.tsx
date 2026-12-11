@@ -22,6 +22,10 @@ interface WorkspaceSummary {
 
 export function PricingProCard() {
   const auth = useAuth();
+  return <AccountPricing key={auth.user?.id ?? "guest"} auth={auth} />;
+}
+
+function AccountPricing({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [planState, setPlanState] = useState<ProPlanResponse | null>(null);
   const [loadingPlan, setLoadingPlan] = useState(true);
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
@@ -47,10 +51,7 @@ export function PricingProCard() {
   }, []);
 
   useEffect(() => {
-    if (!auth.authenticated) {
-      setWorkspaces([]);
-      return;
-    }
+    if (!auth.authenticated) return;
     let active = true;
     apiFetch<{ workspaces: WorkspaceSummary[] }>("/api/pro/workspaces")
       .then((data) => {

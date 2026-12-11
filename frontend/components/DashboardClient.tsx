@@ -184,7 +184,7 @@ function DashboardWorkspace({ session }: { session: ReturnType<typeof useAuth> }
               Use every tool immediately, or sign in to save presets
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#57524B]">
-              All five browser utilities work without an account. Signing in adds
+              The browser utilities work without an account. Signing in adds
               reusable Image Compressor & Resizer presets plus privacy-safe
               activity metadata across sessions.
             </p>

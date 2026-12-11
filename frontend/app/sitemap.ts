@@ -4,6 +4,7 @@ import { resolveSiteUrl } from "@/lib/site";
 const siteUrl = resolveSiteUrl();
 
 const PUBLIC_ROUTES = [
+  { path: "/tools/pdf-maker", priority: 0.9, changeFrequency: "weekly" as const },
   { path: "/workflows", priority: 0.8, changeFrequency: "monthly" as const },
   { path: "/privacy", priority: 0.4, changeFrequency: "monthly" as const },
   { path: "/tools/image-pack", priority: 0.9, changeFrequency: "weekly" as const },

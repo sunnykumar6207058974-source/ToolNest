@@ -133,7 +133,7 @@ export default function WorkflowsPage() {
       <section className="bg-[#F4F4EF] px-5 py-14 text-center">
         <h2 className="font-serif text-3xl">Only need a quick fix?</h2>
         <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[#57524B]">
-          The five core tools still handle single jobs: merge or compress PDFs,
+          The core tools still handle single jobs: merge or compress PDFs,
           compress or resize images, and check your writing.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">

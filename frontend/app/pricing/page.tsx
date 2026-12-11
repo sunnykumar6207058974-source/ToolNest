@@ -28,7 +28,7 @@ const COMPARISON = [
 ];
 
 const FREE_FEATURES = [
-  "All five core tools, without signing up",
+  "All core tools, without signing up",
   "Batch ZIP downloads in image tools",
   "Free account presets and activity history",
   "Image Pack Studio: free beta, no payment required",
@@ -38,7 +38,7 @@ const FREE_FEATURES = [
 const PRICING_FAQS = [
   [
     "Will the core tools become paid?",
-    "The five core utilities stay free. Your current compressor and resizer presets and workspace history are also part of Free Workspace.",
+    "The core utilities stay free. Your current compressor and resizer presets and workspace history are also part of Free Workspace.",
   ],
   [
     "How does Pro Workspace billing work?",

@@ -32,7 +32,7 @@ const STRIP_ROW_ONE: StripChip[] = [
 ];
 
 const STRIP_ROW_TWO: StripChip[] = [
-  { label: "Combine Pages", href: "/tools/pdf-merger", icon: "pdf-merge", color: "#614035" },
+  { label: "Make PDF", href: "/tools/pdf-maker", icon: "pdf-make", color: "#614035" },
   { label: "Shrink PDF Size", href: "/tools/pdf-compressor", icon: "pdf-compress", color: "#A56041" },
   { label: "Scale Dimensions", href: "/tools/image-resizer", icon: "image-resize", color: "#7A5842" },
   { label: "Optimize Photos", href: "/tools/image-compressor", icon: "image-compress", color: "#9C1F12" },

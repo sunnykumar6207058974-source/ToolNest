@@ -1,5 +1,6 @@
 import {
   FolderArchive,
+  FilePlus,
   FileDown,
   FileText,
   ImageDown,
@@ -19,6 +20,8 @@ export function ToolIcon({ icon, className = "h-5 w-5" }: ToolIconProps) {
       return <FolderArchive className={className} strokeWidth={1.75} aria-hidden="true" />;
     case "pdf-compress":
       return <FileDown className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "pdf-make":
+      return <FilePlus className={className} strokeWidth={1.75} aria-hidden="true" />;
     case "pdf-merge":
       return <Layers className={className} strokeWidth={1.75} aria-hidden="true" />;
     case "image-compress":

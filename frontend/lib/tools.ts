@@ -2,6 +2,7 @@ export type ToolCategory = "PDF" | "Image" | "Text";
 
 export type ToolIconKey =
   | "pdf-compress"
+  | "pdf-make"
   | "pdf-merge"
   | "image-compress"
   | "image-resize"
@@ -127,6 +128,12 @@ export const TOOLS: ToolItem[] = [
     category: "Image", categoryLabel: "Image Workflows", href: "/tools/image-pack", icon: "image-pack",
     formats: ["JPG", "PNG", "WebP", "ZIP"], keywords: ["batch", "workflow", "watermark", "brand", "social", "product", "pack", "export"], badgeColor: "#A56041",
   },
+  {
+    id: "pdf-maker", index: "07", name: "PDF Maker", shortTitle: "Make PDF",
+    description: "Arrange photos and scans into a downloadable, multi-page PDF.",
+    category: "PDF", categoryLabel: "PDF Utilities", href: "/tools/pdf-maker", icon: "pdf-make",
+    formats: ["JPG", "PNG", "PDF"], keywords: ["create", "make", "photos", "scan", "images to pdf"], badgeColor: "#614035",
+  },
 ];
 
 export const CATEGORY_GROUPS: CategoryGroup[] = [
@@ -136,7 +143,7 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     eyebrow: "Documents",
     description:
       "Prepare contracts, decks, and study packs before sharing without fighting bloated exports.",
-    toolNames: ["PDF Compressor", "PDF Merger"],
+    toolNames: ["PDF Maker", "PDF Compressor", "PDF Merger"],
   },
   {
     id: "Image",
@@ -192,7 +199,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "Which tools can I use today?",
     answer:
-      "The five core tools are PDF Compressor, PDF Merger, Image Compressor, Image Resizer, and Word Counter. Image Pack Studio is also available in free beta for multiple sizes, text watermarks, and organized ZIP exports.",
+      "The core tools are PDF Maker, PDF Compressor, PDF Merger, Image Compressor, Image Resizer, and Word Counter. Image Pack Studio is also available in free beta for multiple sizes, text watermarks, and organized ZIP exports.",
   },
   {
     question: "Why keep all utilities inside one unified interface?",
@@ -207,7 +214,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "What is the difference between Free and Pro plans?",
     answer:
-      "All five core tools, account presets, and workspace activity history are free today. Image Pack Studio is in free beta. Pro Workspace unlocks synced image-pack recipes, shared logo brand kits, and team access via Razorpay.",
+      "All core tools, account presets, and workspace activity history are free today. Image Pack Studio is in free beta. Pro Workspace unlocks synced image-pack recipes, shared logo brand kits, and team access via Razorpay.",
   },
 ];
 

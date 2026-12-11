@@ -154,8 +154,6 @@ export function ProWorkspace({
         .catch((e) => {
           if (active) setError(e.message);
         });
-    } else {
-      setAssets([]);
     }
 
     return () => {

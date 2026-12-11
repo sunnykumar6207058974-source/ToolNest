@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const PRIVACY_SECTIONS = [
   {
     title: "Files and text you process",
-    body: "PDFs, images, filenames, and text entered into the tools are processed in your browser. They are not uploaded to ToolNest for processing. When signed in, image pack exports, image resize, image compression, PDF compression and PDF merge results are automatically saved to your private account, including the original when compression produces no smaller file. Only you can retrieve or delete them from My private files on your dashboard. Guest results remain on the device. Refreshing or closing a tool clears its in-memory files and results.",
+    body: "PDFs, images, filenames, and text entered into the tools are processed in your browser. They are not uploaded to ToolNest for processing. When signed in, image pack exports, image resize, image compression, PDF Maker, PDF compression and PDF merge results are automatically saved to your private account, including the original when compression produces no smaller file. Only you can retrieve or delete them from My private files on your dashboard. Guest results remain on the device. Refreshing or closing a tool clears its in-memory files and results.",
   },
   {
     title: "Your optional account",
