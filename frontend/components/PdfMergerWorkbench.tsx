@@ -1,5 +1,6 @@
 "use client";
 
+import { PdfPreview } from "./OutputPreview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -45,7 +46,6 @@ interface CompletedMerge {
   filename: string;
   totalPages: number;
   sizeBytes: number;
-  previewUrl: string | null;
 }
 
 export function PdfMergerWorkbench() {
@@ -63,9 +63,11 @@ export function PdfMergerWorkbench() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
+  const revision = useRef(0);
   const activeMergeUrlRef = useRef<string | null>(null);
 
   const revokeActiveMergeUrl = useCallback(() => {
+    revision.current++;
     if (activeMergeUrlRef.current) {
       URL.revokeObjectURL(activeMergeUrlRef.current);
       activeMergeUrlRef.current = null;
@@ -288,27 +290,21 @@ export function PdfMergerWorkbench() {
     setIsMerging(true);
     invalidateCompletedMerge();
 
+    const currentRevision = revision.current;
     try {
-      const result = await mergePdfFiles(
-        documents.map((doc) => ({ file: doc.file, name: doc.name }))
-      );
+      const result = await mergePdfFiles(documents);
+      if (revision.current !== currentRevision) return;
+
       const filename = normalizePdfFilename(outputName);
       const url = URL.createObjectURL(result.blob);
       activeMergeUrlRef.current = url;
-
-      const previewUrl = await renderPdfFirstPageThumbnail(
-        result.bytes.buffer.slice(0) as ArrayBuffer,
-        240
-      );
-
-      await privateFiles.save(result.blob, filename);
-        setCompletedMerge({
+      setCompletedMerge({
         url,
         filename,
         totalPages: result.totalPages,
         sizeBytes: result.sizeBytes,
-        previewUrl,
       });
+      void privateFiles.save(result.blob, filename);
 
       if (authenticated) {
         void recordToolHistorySafe({
@@ -323,6 +319,7 @@ export function PdfMergerWorkbench() {
         });
       }
     } catch (err) {
+      if (revision.current !== currentRevision) return;
       setErrors([
         err instanceof Error
           ? err.message
@@ -711,7 +708,7 @@ export function PdfMergerWorkbench() {
 
             <button
               type="button"
-              disabled={documents.length < 2 || isMerging}
+              disabled={documents.length < 2 || isMerging || isInspecting}
               onClick={handleMerge}
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#A56041] px-5 py-3 text-sm font-semibold text-[#F4F4EF] transition-colors hover:bg-[#8E4F33] disabled:cursor-not-allowed disabled:bg-[#B3AFA4]/55 disabled:text-[#57524B]"
             >
@@ -747,10 +744,10 @@ export function PdfMergerWorkbench() {
               </p>
 
               <div className="mt-4 flex items-start gap-3.5 rounded-xl border border-[#B3AFA4]/45 bg-[#F4F4EF] p-3">
-                {completedMerge.previewUrl ? (
+                {documents[0]?.thumbnailUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={completedMerge.previewUrl}
+                    src={documents[0]?.thumbnailUrl}
                     alt={`Preview of ${completedMerge.filename}`}
                     className="h-20 w-15 shrink-0 rounded border border-[#B3AFA4]/60 bg-[#FAF9F6] object-contain"
                   />
@@ -776,6 +773,7 @@ export function PdfMergerWorkbench() {
                 </div>
               </div>
 
+              <PdfPreview key={completedMerge.url} url={completedMerge.url} />
               <div className="mt-5 space-y-2.5">
                 <a
                   href={completedMerge.url}

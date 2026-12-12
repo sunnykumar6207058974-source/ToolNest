@@ -307,6 +307,11 @@ test.describe("ToolNest Full-Stack E2E", () => {
       .first();
     await expect(downloadLink).toBeVisible();
 
+    await page.getByRole("button", { name: "Preview image" }).click();
+    const preview = page.getByRole("dialog", { name: "Image preview" });
+    await expect(preview.getByRole("img")).toHaveAttribute("src", (await downloadLink.getAttribute("href"))!);
+    await preview.getByRole("button", { name: "Close preview" }).click();
+
     const [dl1] = await Promise.all([
       page.waitForEvent("download"),
       downloadLink.click(),

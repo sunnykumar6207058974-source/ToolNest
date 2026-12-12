@@ -52,3 +52,35 @@ test("PDF Maker saves the same downloadable PDF across logout and login", async 
     await session.close();
   }
 });
+
+test("merged PDF downloads while the private upload is pending", async ({ page }) => {
+  await page.goto("/signup?next=%2Ftools%2Fpdf-merger");
+  await page.getByLabel("Full name").fill("Merge Test");
+  await page.getByLabel("Email address").fill(`merge-${randomUUID()}@example.com`);
+  await page.getByLabel("Password", { exact: true }).fill(randomUUID() + "Aa1!");
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.waitForURL("**/tools/pdf-merger");
+
+  const source = await PDFDocument.create();
+  source.addPage();
+  const buffer = Buffer.from(await source.save());
+  await page.locator('input[type="file"]').setInputFiles(
+    ["first.pdf", "second.pdf"].map(name => ({ name, mimeType: "application/pdf", buffer }))
+  );
+
+  let resumeUpload!: () => void;
+  const pending = new Promise<void>(resolve => { resumeUpload = resolve; });
+  await page.route("**/api/files?*", async route => {
+    await pending;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Merge PDF", exact: true }).click();
+  try {
+    await expect(page.getByText("Saving toolnest-merged.pdf privately…")).toBeVisible();
+    const bytes = await downloadBytes(page, page.getByRole("link", { name: "Download Merged PDF" }), "toolnest-merged.pdf");
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
+  } finally {
+    resumeUpload();
+  }
+  await expect(page.getByText("toolnest-merged.pdf saved privately to your dashboard.")).toBeVisible();
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { ImagePreview } from "./OutputPreview";
 import {
   Suspense,
   useCallback,
@@ -945,6 +946,7 @@ export function ImageCompressorWorkbench() {
                             >
                               {res.downloadFilename}
                             </p>
+                            <ImagePreview url={res.downloadUrl} name={res.downloadFilename} />
                             <a
                               href={res.downloadUrl}
                               download={res.downloadFilename}

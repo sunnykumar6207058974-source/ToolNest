@@ -48,3 +48,35 @@ test("PDF Maker creates a multi-photo PDF when createImageBitmap is unavailable"
   const pdf = await PDFDocument.load(await readFile((await download.path())!));
   expect(pdf.getPageCount()).toBe(21);
 });
+
+test("rotate a photo, inspect the PDF pages and invalidate the old download on edit", async ({ page }) => {
+  await page.goto("/tools/pdf-maker");
+  await page.getByLabel("Add JPG, PNG or WebP images").setInputFiles(
+    ["first.png", "second.png"].map(name => ({
+      name, mimeType: "image/png", buffer: makePngBuffer({ width: 160, height: 80 }),
+    }))
+  );
+  const rotate = page.getByRole("button", { name: "Rotate page 1 clockwise" });
+  await rotate.click();
+  await page.getByRole("button", { name: "Create PDF" }).click();
+  const preview = page.getByRole("region", { name: "PDF preview" });
+  const canvas = preview.locator("canvas");
+  await expect(canvas).toBeVisible();
+  await expect.poll(() => canvas.evaluate(c => c instanceof HTMLCanvasElement && c.height > c.width)).toBe(true);
+  await preview.getByRole("button", { name: "Next page" }).click();
+  await expect(preview.getByText("Page 2 of 2")).toBeVisible();
+  await expect(canvas).toBeVisible();
+  expect(await canvas.evaluate(c => c instanceof HTMLCanvasElement && c.width > c.height)).toBe(true);
+  await preview.getByRole("button", { name: "Previous page" }).click();
+  await expect(canvas).toBeVisible();
+  await preview.getByRole("button", { name: "Zoom in" }).click();
+  await expect(preview.getByRole("button", { name: "Fit page" })).toBeVisible();
+  const link = page.getByRole("link", { name: "Download PDF" });
+  const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+  const pdf = await PDFDocument.load(await readFile((await download.path())!));
+  expect(pdf.getPage(0).getHeight()).toBeGreaterThan(pdf.getPage(0).getWidth());
+  expect(pdf.getPage(1).getWidth()).toBeGreaterThan(pdf.getPage(1).getHeight());
+  await rotate.click();
+  await expect(link).toHaveCount(0);
+  await expect(preview).toHaveCount(0);
+});

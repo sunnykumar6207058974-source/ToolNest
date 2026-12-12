@@ -1,5 +1,6 @@
 "use client";
 
+import { ImagePreview } from "./OutputPreview";
 import {
   Suspense,
   useCallback,
@@ -1130,6 +1131,7 @@ export function ImageResizerWorkbench() {
                               {res.downloadFilename}
                             </p>
                             <div className="flex flex-wrap items-center gap-2">
+                              <ImagePreview url={res.downloadUrl} name={res.downloadFilename} />
                               <a
                                 href={res.downloadUrl}
                                 download={res.downloadFilename}

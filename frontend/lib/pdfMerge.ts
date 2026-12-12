@@ -72,6 +72,9 @@ export function reorderItems<T>(
   return next;
 }
 
+// File contents are immutable. Release parsed PDFs when their staged files go away.
+const inspectedDocuments = new WeakMap<File, PDFDocument>();
+
 export async function inspectPdfFile(file: File): Promise<InspectedPdf> {
   if (!isPdfFile(file)) {
     throw new Error(
@@ -100,6 +103,7 @@ export async function inspectPdfFile(file: File): Promise<InspectedPdf> {
     if (pageCount < 1) {
       throw new Error(`"${file.name}" has no pages.`);
     }
+    inspectedDocuments.set(file, doc);
     return { pageCount };
   } catch (err) {
     if (err instanceof Error && err.message.includes("no pages")) {
@@ -192,10 +196,9 @@ export async function mergePdfFiles(
   const mergedPdf = await PDFDocument.create();
 
   for (const item of files) {
-    const buffer = await item.file.arrayBuffer();
     let sourceDoc: PDFDocument;
     try {
-      sourceDoc = await PDFDocument.load(buffer);
+      sourceDoc = inspectedDocuments.get(item.file) ?? await PDFDocument.load(await item.file.arrayBuffer());
     } catch {
       throw new Error(
         `Failed while reading "${item.name}". Confirm the file is not encrypted or corrupted.`
@@ -211,14 +214,13 @@ export async function mergePdfFiles(
     }
   }
 
-  const mergedBytes = await mergedPdf.save();
-  const safeCopy = new Uint8Array(mergedBytes);
-  const blob = new Blob([safeCopy.buffer], { type: "application/pdf" });
+  const mergedBytes = await mergedPdf.save({ objectsPerTick: 200 });
+  const blob = new Blob([mergedBytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
 
   return {
     blob,
-    bytes: safeCopy,
+    bytes: mergedBytes,
     totalPages: mergedPdf.getPageCount(),
-    sizeBytes: safeCopy.byteLength,
+    sizeBytes: mergedBytes.byteLength,
   };
 }
