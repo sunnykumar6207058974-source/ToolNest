@@ -1,0 +1,53 @@
+.row {
+  /* Keep shadows and the hover lift inside the fade mask. */
+  --tool-gap: 0.5rem;
+  padding-block: calc(var(--tool-gap) / 2);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--tool-gap);
+  padding-inline: calc(var(--tool-gap) / 2);
+}
+
+.group[aria-hidden="true"] {
+  display: none;
+}
+
+@keyframes scroll-tools {
+  to { transform: translateX(-100%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Keyboard navigation uses the static layout so every link stays in view. */
+  .row:not(:has(:focus-visible)) {
+    display: flex;
+    overflow: clip;
+    mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  }
+
+  .row:not(:has(:focus-visible)) .group {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    width: max-content;
+    animation: scroll-tools 36s linear infinite;
+  }
+
+  .row:nth-child(2) .group {
+    animation-direction: reverse;
+    animation-delay: -2s;
+  }
+
+  .row:active .group {
+    animation-play-state: paused;
+  }
+
+  @media (hover: hover) {
+    .row:has(a:hover) .group {
+      animation-play-state: paused;
+    }
+  }
+}

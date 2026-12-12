@@ -13,6 +13,7 @@ import {
   type ToolCategory,
   type ToolIconKey,
 } from "@/lib/tools";
+import styles from "./ToolStrip.module.css";
 
 interface StripChip {
   label: string;
@@ -40,6 +41,40 @@ const STRIP_ROW_TWO: StripChip[] = [
   { label: "Text Analysis", href: "/tools?category=Text", icon: "word-count", color: "#614035" },
   { label: "All Tools", href: "/tools", icon: "pdf-compress", color: "#A56041" },
 ];
+
+function ToolStrip() {
+  return (
+    <nav aria-label="Quick tools" className="mx-auto max-w-[1400px] pb-8 sm:pb-10">
+      {[STRIP_ROW_ONE, STRIP_ROW_TWO].map((row) => (
+        <div className={styles.row} key={row[0].label}>
+          {/* Two repeats fill wide screens even at the end of the loop. */}
+          {[0, 1, 2].map((copy) => (
+            <div className={styles.group} key={copy} aria-hidden={copy > 0}>
+              {row.map((chip) => (
+                <Link
+                  key={chip.label}
+                  href={chip.href}
+                  tabIndex={copy > 0 ? -1 : undefined}
+                  className="inline-flex shrink-0 items-center gap-2.5 rounded-xl border border-[#B3AFA4]/40 bg-[#FAF9F6] px-3.5 py-2.5 shadow-[0_2px_10px_-4px_rgba(10,9,8,0.08)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#A56041]"
+                >
+                  <span
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#F4F4EF]"
+                    style={{ backgroundColor: chip.color }}
+                  >
+                    <ToolIcon icon={chip.icon} className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-[13px] font-medium whitespace-nowrap text-[#0A0908]">
+                    {chip.label}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
 
 const FILTER_TABS: Array<{ label: string; value: ToolCategory | "All" }> = [
   { label: "All Tools", value: "All" },
@@ -129,7 +164,6 @@ export function HomeExperience() {
 
   return (
     <>
-      {/* Nopa-Inspired Centered Editorial Hero + Two-Row Staggered Tool Strip */}
       <section className="overflow-hidden border-b border-[#B3AFA4]/40 bg-[#F2ECE0]">
         <div className="mx-auto max-w-4xl px-5 pt-20 pb-14 text-center sm:px-8 sm:pt-24 sm:pb-16">
           <h1 className="font-serif text-[2.65rem] leading-[1.06] font-normal tracking-[-0.025em] text-[#0A0908] sm:text-6xl lg:text-[4.25rem]">
@@ -142,7 +176,7 @@ export function HomeExperience() {
             Get started for free in your browser, without an account.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
             <Link
               href="/tools/pdf-merger"
               className="inline-flex items-center gap-2 rounded-full bg-[#0A0908] px-6 py-3 text-sm font-medium text-[#F4F4EF] transition-colors duration-150 hover:bg-[#614035] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A56041]"
@@ -154,62 +188,7 @@ export function HomeExperience() {
           </div>
         </div>
 
-        {/* Staggered Two-Row Tool Tile Showcase */}
-        <div className="relative mx-auto max-w-[1400px] pb-14 sm:pb-16">
-          {/* Soft paper edge masks on wider viewports */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-24 bg-gradient-to-r from-[#F6F3EC] to-transparent md:block"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 z-10 hidden w-24 bg-gradient-to-l from-[#F6F3EC] to-transparent md:block"
-          />
-
-          <div className="space-y-3.5 px-4 sm:px-6">
-            {/* Row 1 */}
-            <div className="flex flex-wrap items-center justify-center gap-3 md:flex-nowrap">
-              {STRIP_ROW_ONE.map((chip) => (
-                <Link
-                  key={`row1-${chip.label}`}
-                  href={chip.href}
-                  className="group inline-flex shrink-0 items-center gap-2.5 rounded-xl border border-[#B3AFA4]/40 bg-[#FAF9F6] px-3.5 py-2.5 shadow-[0_2px_10px_-4px_rgba(10,9,8,0.08)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#A56041]"
-                >
-                  <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#F4F4EF]"
-                    style={{ backgroundColor: chip.color }}
-                  >
-                    <ToolIcon icon={chip.icon} className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-[13px] font-medium whitespace-nowrap text-[#0A0908]">
-                    {chip.label}
-                  </span>
-                </Link>
-              ))}
-            </div>
-
-            {/* Row 2 (Staggered offset) */}
-            <div className="flex flex-wrap items-center justify-center gap-3 md:translate-x-10 md:flex-nowrap">
-              {STRIP_ROW_TWO.map((chip) => (
-                <Link
-                  key={`row2-${chip.label}`}
-                  href={chip.href}
-                  className="group inline-flex shrink-0 items-center gap-2.5 rounded-xl border border-[#B3AFA4]/40 bg-[#FAF9F6] px-3.5 py-2.5 shadow-[0_2px_10px_-4px_rgba(10,9,8,0.08)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#A56041]"
-                >
-                  <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#F4F4EF]"
-                    style={{ backgroundColor: chip.color }}
-                  >
-                    <ToolIcon icon={chip.icon} className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-[13px] font-medium whitespace-nowrap text-[#0A0908]">
-                    {chip.label}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
+        <ToolStrip />
       </section>
 
       {/* Core Tool Cards + Functional Search Section */}
