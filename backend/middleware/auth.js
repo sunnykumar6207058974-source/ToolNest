@@ -32,7 +32,8 @@ export function createAttachSessionMiddleware(db, config) {
       u.name AS user_name,
       u.email AS user_email,
       u.plan_tier AS plan_tier,
-      u.created_at AS user_created_at
+      u.created_at AS user_created_at,
+      EXISTS(SELECT 1 FROM verified_emails v WHERE v.user_id=u.id AND v.email=u.email) AS verified
     FROM sessions s
     INNER JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ?
@@ -71,6 +72,7 @@ export function createAttachSessionMiddleware(db, config) {
       id: row.user_id,
       name: row.user_name,
       email: row.user_email,
+      emailVerified: Boolean(row.verified),
       planTier: row.plan_tier,
       createdAt: row.user_created_at,
     };

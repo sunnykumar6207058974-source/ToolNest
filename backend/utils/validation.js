@@ -85,7 +85,12 @@ export function validateRegisterInput(body) {
     );
   }
 
-  if (password.length < 8 || password.length > 128) {
+  validateNewPassword(password);
+  return { name, email, password };
+}
+
+export function validateNewPassword(password) {
+  if (typeof password !== "string" || password.length < 8 || password.length > 128) {
     throw new HttpError(
       400,
       "VALIDATION_ERROR",
@@ -93,7 +98,10 @@ export function validateRegisterInput(body) {
     );
   }
 
-  return { name, email, password };
+  if (Buffer.byteLength(password) > 72) {
+    throw new HttpError(400, "VALIDATION_ERROR", "Choose a password up to 72 UTF-8 bytes.");
+  }
+  return password;
 }
 
 export function validateLoginInput(body) {

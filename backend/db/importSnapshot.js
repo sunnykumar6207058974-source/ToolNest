@@ -37,6 +37,9 @@ export async function importSnapshot(client, filename, { append = false } = {}) 
     const names = source.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").all();
     const hasUploads = names.some(row => row.name === "private_uploads");
     const tables = hasUploads ? [...originalTables, "private_uploads"] : originalTables;
+    const hasLinks = names.some(row => row.name === "account_links");
+    if (hasLinks && !hasUploads) throw new Error("Unexpected snapshot schema.");
+    if (hasLinks) tables.push("verified_emails", "account_links");
     const expected = [...tables, "schema_migrations"];
     if (names.length !== expected.length || names.some(row => !expected.includes(row.name))) {
       throw new Error("Unexpected snapshot schema.");
@@ -44,9 +47,10 @@ export async function importSnapshot(client, filename, { append = false } = {}) 
     const versions = "SELECT version FROM schema_migrations ORDER BY version";
     const migrations = source.prepare(versions).all().map(row => row.version);
     const remote = (await client.execute(versions)).rows.map(row => row.version);
-    // Accept verified backups from immediately before the additive upload migration.
-    const compatible = !hasUploads && remote.at(-1) === "006_private_uploads.sql"
-      ? remote.slice(0, -1) : remote;
+    // Older snapshots can omit only the known additive migrations.
+    const compatible = remote.slice();
+    if (!hasLinks && compatible.at(-1) === "007_account_links.sql") compatible.pop();
+    if (!hasUploads && compatible.at(-1) === "006_private_uploads.sql") compatible.pop();
     if (JSON.stringify(migrations) !== JSON.stringify(compatible)) throw new Error("Migration mismatch.");
 
     const now = new Date().toISOString();
@@ -54,7 +58,8 @@ export async function importSnapshot(client, filename, { append = false } = {}) 
       const keys = source.prepare("PRAGMA table_info(" + table + ")").all().map(col => col.name);
       if (keys.some(key => !/^[a-z_]+$/.test(key))) throw new Error("Unexpected column.");
       const select = "SELECT " + keys.join(",") + " FROM " + table + " ORDER BY rowid";
-      const rows = source.prepare(select).all();
+      // Do not reactivate recovery links from a backup.
+      const rows = table === "account_links" ? [] : source.prepare(select).all();
       if (table === "sessions") for (const row of rows) row.revoked_at ??= now;
       const sql = "INSERT INTO " + table + "(" + keys.join(",") + ") VALUES (" + keys.map(() => "?").join(",") + ")";
       const writes = rows.map(row => ({ sql, args: keys.map(key => row[key] instanceof Uint8Array ? Buffer.from(row[key]) : row[key]) }));

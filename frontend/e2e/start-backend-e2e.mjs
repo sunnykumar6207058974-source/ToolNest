@@ -16,6 +16,7 @@ const { startServer } = await import(
 installMockRazorpay();
 delete process.env.PUBLIC_APP_URL;
 delete process.env.RESEND_API_KEY;
+delete process.env.TEST_EMAIL_RECIPIENT;
 delete process.env.BLOB_READ_WRITE_TOKEN;
 delete process.env.INVITE_FROM_EMAIL;
 const instance = startServer({

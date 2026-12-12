@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { helpPages } from "@/lib/support";
 import { BrandLogoLink } from "@/components/BrandMark";
 import { TOOLS } from "@/lib/tools";
 
@@ -92,7 +93,11 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[#B3AFA4]/40 pt-6 text-xs text-[#57524B] sm:flex-row sm:items-center">
+        <nav aria-label="Policies and support" className="mt-10 flex flex-wrap gap-x-6 gap-y-1 border-t border-[#B3AFA4]/40 pt-5 text-sm text-[#57524B]">
+          {Object.entries(helpPages).map(([path, page]) => <Link href={"/" + path} key={path}
+            className="inline-flex min-h-11 items-center hover:text-[#614035] hover:underline">{page.label}</Link>)}
+        </nav>
+        <div className="mt-6 flex flex-col items-start justify-between gap-4 border-t border-[#B3AFA4]/40 pt-6 text-xs text-[#57524B] sm:flex-row sm:items-center">
           <p>© {new Date().getFullYear()} ToolNest. All rights reserved.</p>
           <p className="font-mono text-[11px] text-[#614035]">
             Online tools for everyday work.
