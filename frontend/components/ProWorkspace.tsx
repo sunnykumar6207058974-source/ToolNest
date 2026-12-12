@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { CheckoutTerms } from "./CheckoutTerms";
 import NextImage from "next/image";
 import { useAuth } from "./AuthProvider";
 import {
@@ -463,17 +464,14 @@ export function ProWorkspace({
               {workspace.cancel_scheduled > 0 && (
                 <p>Cancellation requested.</p>
               )}
-              {!enabled && (
-                <p>
-                  Checkout opens once Razorpay configuration and pricing are
-                  finalized.
-                </p>
+              {workspace.role === "owner" && !workspace.pro && (
+                enabled && plan ? <CheckoutTerms plan={plan} /> : <p>Checkout is currently unavailable.</p>
               )}
               {workspace.role === "owner" && (
                 <div className="flex flex-wrap gap-2">
                   <button
                     className={btn}
-                    disabled={!enabled || workspace.pro}
+                    disabled={!enabled || !plan || workspace.pro}
                     onClick={orderCheckout}
                   >
                     {plan
@@ -482,7 +480,7 @@ export function ProWorkspace({
                   </button>
                   <button
                     className={btn}
-                    disabled={!enabled || workspace.pro}
+                    disabled={!enabled || !plan || workspace.pro}
                     onClick={checkout}
                   >
                     {plan

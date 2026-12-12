@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { CheckoutTerms } from "./CheckoutTerms";
 import { Check, Clock, Loader2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import {
@@ -65,7 +66,7 @@ function AccountPricing({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
   const ownedWorkspace = workspaces.find((ws) => ws.role === "owner");
   const activeProWorkspace = workspaces.find((ws) => ws.pro);
-  const enabled = Boolean(planState?.enabled);
+  const enabled = Boolean(planState?.enabled && planState.plan);
   const plan = planState?.plan ?? null;
   const seats = planState?.seats ?? 5;
 
@@ -248,7 +249,7 @@ function AccountPricing({ auth }: { auth: ReturnType<typeof useAuth> }) {
           `Shared team workspace (up to ${seats} members)`,
           enabled
             ? "Pay via UPI, Card, Netbanking, or Wallet (Razorpay)"
-            : "Razorpay billing ready when enabled",
+            : "Paid upgrades are currently unavailable",
         ].map((feature) => (
           <li key={feature} className="flex items-start gap-3 text-sm leading-relaxed">
             {enabled ? (
@@ -267,6 +268,8 @@ function AccountPricing({ auth }: { auth: ReturnType<typeof useAuth> }) {
         ))}
       </ul>
 
+      {enabled && plan && !activeProWorkspace && <div className="mb-4"><CheckoutTerms plan={plan} /></div>}
+
       {status && (
         <p role="status" className="mb-4 text-sm font-medium text-[#614035]">
           {status}
@@ -282,7 +285,7 @@ function AccountPricing({ auth }: { auth: ReturnType<typeof useAuth> }) {
         {!enabled ? (
           <>
             <p className="text-sm leading-relaxed text-[#57524B]">
-              Checkout opens once pricing and Razorpay configuration are finalized.
+              You can use the free tools while checkout is unavailable.
             </p>
             <Link
               href="/pro"

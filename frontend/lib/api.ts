@@ -96,6 +96,8 @@ export interface ProPlanDetails {
   period: string;
   interval: number;
   durationSeconds: number;
+  testMode?: boolean;
+  totalCycles?: number;
 }
 
 export interface ProPlanResponse {

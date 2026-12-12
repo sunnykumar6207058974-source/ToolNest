@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 const COMPARISON = [
-  ["Five core PDF, image & text tools", "Free now", "Included"],
+  ["Six core PDF, image & text tools", "Free now", "Included"],
   ["Compressor & resizer account presets", "Free now", "Included"],
   ["Workspace activity summaries", "Free now", "Included"],
   ["Image packs, text watermarks & ZIP reports", "Free beta", "Included"],
@@ -42,11 +42,11 @@ const PRICING_FAQS = [
   ],
   [
     "How does Pro Workspace billing work?",
-    "Pro Workspace supports one-time passes (UPI, Netbanking, Card, Wallet) and recurring subscriptions powered by Razorpay.",
+    "When checkout is available, the workspace owner can buy a one-time pass or subscribe through Razorpay. Passes expire without renewing. Owners can cancel a subscription in their Pro workspace.",
   ],
   [
     "Where do my files go?",
-    "They stay in your browser. Account settings, private dashboard files, and Pro shared assets are stored securely with strict access controls.",
+    "Guests process files on their device. When signed in, you choose whether to save PDFs from PDF Maker. Other file tools automatically save results to My private files. Your team only sees the recipes and logos you share.",
   ],
 ];
 
@@ -78,7 +78,7 @@ export default function PricingPage() {
               <p className="text-sm font-medium text-[#614035]">AVAILABLE NOW</p>
               <h2 className="mt-3 font-serif text-3xl">Free Workspace</h2>
               <p className="mt-5">
-                <span className="font-serif text-5xl">$0</span>
+                <span className="font-serif text-5xl">₹0</span>
                 <span className="ml-2 text-sm text-[#57524B]">
                   for the core tools
                 </span>

@@ -124,6 +124,7 @@ export function createProService(db, env = process.env, transport = fetch) {
     razorpayKeyId && razorpayKeySecret && razorpayPlanId && razorpayWebhookSecret
   );
   const seats = Math.max(1, Math.min(50, Number(env.PRO_WORKSPACE_SEATS) || 5));
+  const totalCycles = Number(env.RAZORPAY_TOTAL_COUNT) || 120;
   const periodDays = { daily: 1, weekly: 7, monthly: 30, yearly: 365 };
   let cachedPlan = null;
 
@@ -180,6 +181,8 @@ export function createProService(db, env = process.env, transport = fetch) {
       period,
       interval,
       durationSeconds: baseDays * interval * 86400,
+      testMode: razorpayKeyId.startsWith("rzp_test_"),
+      totalCycles,
     };
     return cachedPlan;
   }
@@ -606,6 +609,13 @@ export function createProService(db, env = process.env, transport = fetch) {
     res.json({ ok: true });
   });
 
+  // A one-time pass keeps its "active" status after its end date.
+  // Only an unexpired pass or an outstanding subscription blocks checkout.
+  function blocksCheckout(row) {
+    return hasPro(row) || Boolean(row?.subscription_id &&
+      ["active", "authenticated", "pending", "halted"].includes(row.status));
+  }
+
   const checkoutLocks = new Set();
 
   async function withCheckoutLock(workspaceId, fn) {
@@ -626,15 +636,14 @@ export function createProService(db, env = process.env, transport = fetch) {
 
     const payload = await withCheckoutLock(id, async () => {
       const row = await sync(id);
-      if (
-        ["active", "authenticated", "pending", "halted"].includes(row?.status)
-      ) {
+      if (blocksCheckout(row)) {
         fail(
           409,
-          "An existing subscription needs attention. Refresh billing or cancel it first."
+          "An existing Pro pass or subscription needs attention. Refresh billing first."
         );
       }
 
+      await getPlanPricing();
       let sub;
       if (row?.subscription_id && row.status === "created") {
         sub = await api(
@@ -643,7 +652,7 @@ export function createProService(db, env = process.env, transport = fetch) {
       } else {
         sub = await api("subscriptions", {
           plan_id: razorpayPlanId,
-          total_count: Number(env.RAZORPAY_TOTAL_COUNT) || 120,
+          total_count: totalCycles,
           quantity: 1,
           customer_notify: 0,
           notes: { workspace_id: id },
@@ -665,10 +674,7 @@ export function createProService(db, env = process.env, transport = fetch) {
 
     const payload = await withCheckoutLock(id, async () => {
       const row = await sync(id);
-      if (
-        hasPro(row) ||
-        ["active", "authenticated", "pending", "halted"].includes(row?.status)
-      ) {
+      if (blocksCheckout(row)) {
         fail(
           409,
           "An existing Pro plan or subscription needs attention. Refresh billing or cancel it first."

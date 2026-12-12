@@ -79,12 +79,12 @@ test('one-time order checkout, verification, replay protection, and webhook capt
     const body=JSON.parse(opts.body);
     assert.equal(body.amount,10000);
     assert.equal(body.currency,'INR');
-    return {ok:true,json:async()=>({id:'order_upi_1',amount:10000,currency:'INR',status:'created'})};
+    return {ok:true,json:async()=>({id:'order_upi_'+orderCreates,amount:10000,currency:'INR',status:'created'})};
    }
    if(url.endsWith('/orders/order_upi_1')) return {ok:true,json:async()=>({id:'order_upi_1',status:'created'})};
    if(url.endsWith('/payments/pay_upi_1')) return {ok:true,json:async()=>({id:'pay_upi_1',order_id:'order_upi_1',amount:10000,currency:'INR',status:paymentStatus,method:'upi'})};
    if(url.endsWith('/payments/pay_upi_1/capture')){captureCalls++;return {ok:true,json:async()=>({id:'pay_upi_1',order_id:'order_upi_1',amount:10000,currency:'INR',status:'captured',method:'upi'})};}
-   if(url.endsWith('/payments/pay_upi_2')) return {ok:true,json:async()=>({id:'pay_upi_2',order_id:'order_wh_2',amount:10000,currency:'INR',status:'captured',method:'upi'})};
+   if(url.endsWith('/payments/pay_upi_2')) return {ok:true,json:async()=>({id:'pay_upi_2',order_id:'order_upi_2',amount:10000,currency:'INR',status:'captured',method:'upi'})};
    return {ok:false,json:async()=>({})};
   };
 
@@ -128,15 +128,20 @@ test('one-time order checkout, verification, replay protection, and webhook capt
   assert.equal(replay.data.billing.current_end,savedEnd);
   assert.equal((await dispatch(app,'POST','/api/pro/w/order-checkout')).status,409);
 
-  // Webhook reconciles unpaid order cleanly and blocks payment_id reuse
-  db.prepare("UPDATE pro_billing SET status='none',current_end=0 WHERE workspace_id='w'").run();
-  db.prepare("INSERT INTO pro_orders VALUES ('order_wh_2','w',10000,'INR','created',NULL,'now',NULL)").run();
-  const whBody=Buffer.from(JSON.stringify({payload:{payment:{entity:{id:'pay_upi_2',order_id:'order_wh_2'}}}}));
+  assert.equal((await dispatch(app,'POST','/api/pro/w/checkout')).status,409);
+  db.prepare("UPDATE pro_billing SET current_end=1 WHERE workspace_id='w'").run();
+  const renewal=await dispatch(app,'POST','/api/pro/w/order-checkout');
+  assert.equal(renewal.status,200);
+  assert.equal(renewal.data.orderId,'order_upi_2');
+  assert.equal(orderCreates,2);
+
+  // Reconcile the new order after the previous one-time pass expires.
+  const whBody=Buffer.from(JSON.stringify({payload:{payment:{entity:{id:'pay_upi_2',order_id:'order_upi_2'}}}}));
   const whSig=crypto.createHmac('sha256',env.RAZORPAY_WEBHOOK_SECRET).update(whBody).digest('hex');
   const whRes=await dispatch(app,'POST','/api/billing/razorpay/webhook',whBody,{'x-razorpay-signature':whSig,'x-razorpay-event-id':'evt_order_2'});
   assert.equal(whRes.status,200);
   assert.equal(hasPro(db.prepare('SELECT * FROM pro_billing WHERE workspace_id=?').get('w')),true);
-  assert.equal(db.prepare('SELECT status,payment_id FROM pro_orders WHERE id=?').get('order_wh_2').status,'paid');
+  assert.equal(db.prepare('SELECT status,payment_id FROM pro_orders WHERE id=?').get('order_upi_2').status,'paid');
  }finally{db.close();}
 });
 
@@ -200,5 +205,7 @@ test('public plan endpoint returns live pricing and webhook uses plan duration a
   assert.equal(planRes.data.seats,7);
   assert.equal(planRes.data.plan.amount,299900);
   assert.equal(planRes.data.plan.period,'yearly');
+  assert.equal(planRes.data.plan.testMode,true);
+  assert.equal(planRes.data.plan.totalCycles,120);
  }finally{db.close();}
 });

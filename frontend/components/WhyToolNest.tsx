@@ -27,8 +27,8 @@ export function WhyToolNest() {
                   Privacy First
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-[#0A0908]">
-                  Warm cream paper surfaces, clear typography, and local browser
-                  processing where your documents remain on your device.
+                  Files are processed in your browser. Guest files stay on your device.
+                  When signed in, you can find saved results in My private files.
                 </p>
               </div>
             </div>
