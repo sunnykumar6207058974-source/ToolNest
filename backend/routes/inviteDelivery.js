@@ -1,18 +1,10 @@
+import { appLink, sendMail } from "./mail.js";
+
 export async function deliverInvite(email, token, env, transport) {
-  let link;
-  try {
-    const base = new URL(env.PUBLIC_APP_URL);
-    if (base.protocol === "https:") link = new URL("/pro#invite=" + token, base).href;
-  } catch { /* Local development uses the browser-generated link. */ }
-  if (!link || !env.RESEND_API_KEY || !env.INVITE_FROM_EMAIL) return {link, delivery:"manual"};
-  try {
-    const response = await transport("https://api.resend.com/emails", {
-      method:"POST",
-      headers:{Authorization:"Bearer " + env.RESEND_API_KEY, "Content-Type":"application/json"},
-      body:JSON.stringify({from:env.INVITE_FROM_EMAIL,to:[email],subject:"Join your ToolNest workspace",
-        text:"Sign in to ToolNest with this email address and accept your workspace invitation within seven days.\n\n" + link}),
-      signal:AbortSignal.timeout(10000)
-    });
-    return {link, delivery:response.ok ? "submitted" : "failed"};
-  } catch { return {link, delivery:"failed"}; }
+  const link = appLink(env, "/pro#invite=" + token);
+  if (!link) return { link, delivery: "manual" };
+  const delivery = await sendMail(env, email, "Join your ToolNest workspace",
+    "A workspace owner invited you to ToolNest. Sign in or create an account with this email address, then select Accept invitation within seven days.\n\n" +
+    link + "\n\nOnly use this invitation if you recognize the request. Keep this link private.", transport);
+  return { link, delivery };
 }

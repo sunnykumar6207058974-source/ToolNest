@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { EmailStatus } from "./AccountLinks";
 import { PrivateFiles } from "./PrivateFiles";
 import Link from "next/link";
 import {
@@ -164,6 +165,7 @@ function DashboardWorkspace({ session }: { session: ReturnType<typeof useAuth> }
 
   return (
     <div className="space-y-8">
+      {user && <EmailStatus key={user.id} />}
       {user && <PrivateFiles key={user.id} owner={user.id} />}
       {/* Guest Sign-In Callout or Authenticated Banner */}
       {authLoading ? (

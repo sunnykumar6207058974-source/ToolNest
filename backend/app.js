@@ -6,6 +6,7 @@ import cors from "cors";
 import { privateFiles } from "./routes/privateFiles.js";
 import express from "express";
 import helmet from "helmet";
+import { createAccountLinks } from "./routes/accountLinks.js";
 import { createAuthController } from "./controllers/authController.js";
 import { createHealthController } from "./controllers/healthController.js";
 import { createHistoryController } from "./controllers/historyController.js";
@@ -23,7 +24,7 @@ import { createHistoryRoutes } from "./routes/historyRoutes.js";
 import { createPresetRoutes } from "./routes/presetRoutes.js";
 import { HttpError } from "./utils/validation.js";
 
-export function createApp({ db, config }) {
+export function createApp({ db, config, accountMail }) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -74,7 +75,9 @@ export function createApp({ db, config }) {
   app.use(createAttachSessionMiddleware(db, config));
   app.use("/api", createCsrfMiddleware(config));
 
+  const links = createAccountLinks(db, config, accountMail);
   const authController = createAuthController(db, config, {
+    links,
     proAvailable: pro.enabled,
   });
   const presetsController = createPresetsController(db);
@@ -82,7 +85,7 @@ export function createApp({ db, config }) {
 
   app.get("/api/pro/plan", pro.planInfo);
   app.use("/api/pro", pro.router);
-  app.use("/api/auth", createAuthRoutes(authController, authLimiter));
+  app.use("/api/auth", createAuthRoutes(authController, authLimiter, links));
   app.use("/api/presets", createPresetRoutes(presetsController));
   app.use("/api/files", privateFiles(db));
   app.use("/api/history", createHistoryRoutes(historyController));

@@ -354,7 +354,11 @@ export function ProWorkspace({
   }
 
   if (!auth.authenticated) {
-    const hash = typeof window === "undefined" ? "" : window.location.hash;
+    const rememberInvite = () => {
+      const token = new URLSearchParams(location.hash.slice(1)).get("invite");
+      if (token && /^[a-f0-9]{64}$/.test(token)) sessionStorage.setItem("toolnest-invitation", token);
+      else sessionStorage.removeItem("toolnest-invitation");
+    };
     return (
       <div className="rounded-xl border border-[#B3AFA4] p-6">
         <h2 className="font-serif text-3xl">Pro workspace</h2>
@@ -362,7 +366,7 @@ export function ProWorkspace({
           Sync recipes and share logo kits with your team.
           {priceSummary ? ` Plan: ${priceSummary}.` : ""}
         </p>
-        <Link href={`/login?next=${encodeURIComponent(`/pro${hash}`)}`} className={btn}>
+        <Link href="/login?next=%2Fpro" onClick={rememberInvite} className={btn}>
           Sign in
         </Link>
       </div>
@@ -742,7 +746,7 @@ export function ProWorkspace({
                           ? "Invitation submitted for email delivery. Valid for 7 days."
                           : d.delivery === "failed"
                             ? "Email delivery failed. Copy the link below and send it to the invitee."
-                            : "Email delivery is not configured. Share the private invitation link below with that person. Valid for 7 days."
+                            : "Email delivery is unavailable for this address. Share the private link below with the invited person. It expires in 7 days."
                       );
                     })
                   }
@@ -794,17 +798,18 @@ export function ProWorkspace({
             />
           </label>
           <p className="text-sm">
-            To join, sign in with the invited email and paste the link here.
+            If you opened an invitation link, select Accept invitation. Otherwise, paste the link above. Use the email address that was invited.
           </p>
           <button
             className={btn}
             onClick={() =>
               act(async () => {
-                const raw = invite || location.hash;
+                const raw = invite.trim() || location.hash || sessionStorage.getItem("toolnest-invitation") || "";
                 const joined = (await post("accept", {
                   token: raw.includes("invite=") ? raw.split("invite=")[1] : raw,
                 })) as { workspaceId: string };
                 setInvite("");
+                sessionStorage.removeItem("toolnest-invitation");
                 history.replaceState(null, "", location.pathname);
                 await refresh();
                 setId(joined.workspaceId);

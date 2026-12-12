@@ -211,6 +211,8 @@ export function AuthForm({ mode }: AuthFormProps) {
               />
             </div>
 
+            {!isSignup && <Link href="/forgot-password" className="inline-block text-sm text-[#614035] underline underline-offset-4">Forgot password?</Link>}
+            {isSignup && <p className="text-sm leading-relaxed">By creating an account, you agree to our <Link href="/terms" className="underline">Terms</Link> and acknowledge the <Link href="/privacy" className="underline">Privacy Policy</Link>.</p>}
             <button
               type="submit"
               disabled={isSubmitting}

@@ -208,3 +208,33 @@ Pro Workspace billing uses **Razorpay** (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET
 2. Set `GOOGLE_SITE_VERIFICATION` in the Vercel production environment to the tag’s public `content` value only. Redeploy the frontend. The homepage includes the tag at build time.
 3. Confirm the tag in the public homepage source, then select Verify. Keep the tag in place after verification.
 4. Submit `/sitemap.xml` under Sitemaps. Check that its entries and the sitemap link in `/robots.txt` use the public origin. Repeat for a new origin if changing domains.
+
+## Account email and invitations
+
+Apply migration 007 before deploying the API. Existing accounts can continue to
+sign in and request verification from Dashboard. Session checks use verified
+addresses in a separate table. Recovery links expire after 30 minutes,
+verification links after 24 hours and invitations after seven days. Each
+recovery or verification link is single-use. Resetting the password revokes
+the account's sessions. Account links are excluded from backup restores.
+
+Set `PUBLIC_APP_URL` to the canonical HTTPS site and keep `RESEND_API_KEY`
+and `INVITE_FROM_EMAIL` in the API deployment only. With the test sender
+`onboarding@resend.dev`, set `TEST_EMAIL_RECIPIENT` to the Resend account
+address. Other users can join by private invitation link while email is
+restricted. Never share a password reset or verification link with support.
+
+For public email, verify the sender domain in Resend, configure the DNS
+records it supplies, and use an address on that domain as `INVITE_FROM_EMAIL`.
+Check the sending key is authorized for that domain. Redeploy the API and
+check verification, recovery, and invitations using separate test inboxes.
+Update the support page once general delivery has been verified.
+
+The homepage uses `GOOGLE_SITE_VERIFICATION` on the frontend. Keep
+`NEXT_PUBLIC_SITE_URL` set to the canonical origin. Verify a new property
+and submit its sitemap if the site later moves to a custom domain.
+
+Billing remains in Razorpay Test Mode. Before collecting money, complete
+merchant and website approval, review policies and refund terms, separate
+test orders from live billing, and provision a matching live plan, key pair
+and webhook secret. The current API intentionally rejects live keys.

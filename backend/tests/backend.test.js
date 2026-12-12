@@ -614,3 +614,56 @@ test('Pro workspace isolation, paid gates, shared recipes, invitations and remov
   assert.equal((await owner.get(`/api/pro/${id}/assets`)).status,402);
  }finally{instance.close();}
 });
+
+test("verification is account-bound and password reset is private, expiring and single-use", async t => {
+  const instance = createTestInstance(":memory:");
+  const { db, config } = instance;
+  t.after(instance.close);
+  const messages = [], tasks = [];
+  const app = createApp({ db, config, accountMail: {
+    env: { PUBLIC_APP_URL: "https://toolnest.example", RESEND_API_KEY: "stub", INVITE_FROM_EMAIL: "team@example.test" },
+    transport: async (_url, req) => { messages.push(JSON.parse(req.body)); return { ok: true }; },
+    defer: task => tasks.push(task),
+  } });
+  const owner = new TestClient(app), other = new TestClient(app), guest = new TestClient(app);
+  const email = "original@example.test", password = "Original-password";
+  const signup = await owner.post("/api/auth/register", { email, password, name: "Original" });
+  assert.equal(signup.status, 201);
+  assert.equal(signup.data.user.emailVerified, false);
+  await Promise.all(tasks);
+  const token = () => messages.at(-1).text.match(/#token=([\w-]+)/)[1];
+  const verify = token();
+  assert.ok(!JSON.stringify(signup.data).includes(verify));
+  assert.notEqual(db.prepare("SELECT token_hash FROM account_links").get().token_hash, verify);
+  assert.equal((await guest.post("/api/auth/verify-email", { token: verify })).status, 401);
+  await other.post("/api/auth/register", { email: "other@example.test", password, name: "Other" });
+  assert.equal((await other.post("/api/auth/verify-email", { token: verify })).status, 400);
+  assert.equal((await owner.post("/api/auth/verify-email", { token: verify })).status, 200);
+  assert.equal((await owner.post("/api/auth/verify-email", { token: verify })).status, 400);
+  assert.equal((await owner.get("/api/auth/me")).data.user.emailVerified, true);
+  const forgot = async address => {
+    const r = await guest.post("/api/auth/forgot-password", { email: address });
+    assert.equal(r.status, 202);
+    await Promise.all(tasks);
+    return r.data;
+  };
+  assert.deepEqual(await forgot("absent@example.test"), await forgot(email));
+  const expired = token();
+  const reset = value => guest.post("/api/auth/reset-password", { token: value, password: "Different-password" });
+  await forgot(email);
+  assert.equal(messages.length, 3);
+  db.prepare("UPDATE account_links SET expires_at=1 WHERE purpose='reset'").run();
+  assert.equal((await reset(expired)).status, 400);
+  await forgot(email);
+  const valid = token();
+  assert.notEqual(valid, expired);
+  assert.equal((await owner.post("/api/auth/verify-email", { token: valid })).status, 400);
+  assert.equal((await reset(valid)).status, 200);
+  assert.equal((await reset(valid)).status, 400);
+  assert.equal((await owner.get("/api/auth/me")).data.authenticated, false);
+  assert.equal((await other.get("/api/auth/me")).data.authenticated, true);
+  assert.equal((await guest.post("/api/auth/login", { email, password })).status, 401);
+  const login = await guest.post("/api/auth/login", { email, password: "Different-password" });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.emailVerified, true);
+});

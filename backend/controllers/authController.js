@@ -28,14 +28,16 @@ function formatPublicUser(row) {
     id: row.id,
     name: row.name,
     email: row.email,
+    emailVerified: Boolean(row.verified),
     planTier: row.plan_tier,
     createdAt: row.created_at,
   };
 }
 
-export function createAuthController(db, config, { proAvailable = false } = {}) {
+export function createAuthController(db, config, { proAvailable = false, links } = {}) {
   const findUserByEmailStmt = db.prepare(`
-    SELECT id, name, email, password_hash, plan_tier, created_at
+    SELECT id, name, email, password_hash, plan_tier, created_at,
+      EXISTS(SELECT 1 FROM verified_emails v WHERE v.user_id=users.id AND v.email=users.email) AS verified
     FROM users
     WHERE email = ?
     LIMIT 1
@@ -140,12 +142,14 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
         id: userId,
         name,
         email,
+        emailVerified: false,
         planTier: "free",
         createdAt: nowIso,
       };
 
       const { csrfToken } = await issueSessionForUser(req, res, user);
 
+      links.onSignup(user);
       res.status(201).json({
         user,
         csrfToken,
