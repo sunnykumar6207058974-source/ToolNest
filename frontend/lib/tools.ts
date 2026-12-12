@@ -132,7 +132,7 @@ export const TOOLS: ToolItem[] = [
     id: "pdf-maker", index: "07", name: "PDF Maker", shortTitle: "Make PDF",
     description: "Arrange photos and scans into a downloadable, multi-page PDF.",
     category: "PDF", categoryLabel: "PDF Utilities", href: "/tools/pdf-maker", icon: "pdf-make",
-    formats: ["JPG", "PNG", "PDF"], keywords: ["create", "make", "photos", "scan", "images to pdf"], badgeColor: "#614035",
+    formats: ["JPG", "PNG", "WebP", "PDF"], keywords: ["create", "make", "photos", "scan", "images to pdf"], badgeColor: "#614035",
   },
 ];
 

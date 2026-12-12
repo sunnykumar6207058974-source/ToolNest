@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "PDF Maker — ToolNest",
     description:
-      "Create a multi-page PDF from JPG and PNG images in your browser.",
+      "Create a multi-page PDF from JPG, PNG and WebP images in your browser.",
     url: "/tools/pdf-maker",
   },
 };

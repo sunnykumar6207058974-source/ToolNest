@@ -6,7 +6,7 @@ import { makePngBuffer } from "./fixtures";
 test("PDF Maker exports photos in the selected order with matching page orientations", async ({ page }) => {
   await page.goto("/tools/pdf-maker");
   await expect(page.getByRole("button", { name: "Create PDF" })).toBeDisabled();
-  await page.getByLabel("Add JPG or PNG images").setInputFiles([
+  await page.getByLabel("Add JPG, PNG or WebP images").setInputFiles([
     { name: "portrait.png", mimeType: "image/png", buffer: makePngBuffer({ width: 12, height: 24 }) },
     { name: "landscape.png", mimeType: "image/png", buffer: makePngBuffer({ width: 32, height: 16 }) },
   ]);
@@ -32,7 +32,7 @@ test("PDF Maker creates a multi-photo PDF when createImageBitmap is unavailable"
     Object.defineProperty(window, "createImageBitmap", { value: undefined });
   });
   await page.goto("/tools/pdf-maker");
-  await page.getByLabel("Add JPG or PNG images").setInputFiles(
+  await page.getByLabel("Add JPG, PNG or WebP images").setInputFiles(
     Array.from({ length: 21 }, (_, index) => ({
       name: `scan-${index + 1}.png`,
       mimeType: "image/png",

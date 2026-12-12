@@ -23,7 +23,7 @@ test("PDF Maker saves the same downloadable PDF across logout and login", async 
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create Account" }).click();
   await expect(page.getByRole("heading", { name: "PDF Maker", exact: true })).toBeVisible();
-  await page.getByLabel("Add JPG or PNG images").setInputFiles({
+  await page.getByLabel("Add JPG, PNG or WebP images").setInputFiles({
     name: "test-scan.png", mimeType: "image/png", buffer: makePngBuffer({ width: 20, height: 30 }),
   });
   await page.getByLabel("PDF filename").fill(filename);

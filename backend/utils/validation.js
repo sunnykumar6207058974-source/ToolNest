@@ -290,6 +290,12 @@ export function validatePresetSettings(toolId, settings) {
       throw new HttpError(400, "VALIDATION_ERROR", "Invalid output format.");
     }
 
+    const targetSizeBytes = settings.targetSizeBytes;
+    if (targetSizeBytes !== undefined &&
+        (!Number.isInteger(targetSizeBytes) || targetSizeBytes < 1024 || targetSizeBytes > 100 * 1024 * 1024)) {
+      throw new HttpError(400, "VALIDATION_ERROR", "Maximum output size must be between 1 KB and 100 MB.");
+    }
+
     const rawBg =
       typeof settings.jpegBackgroundColor === "string"
         ? settings.jpegBackgroundColor.trim()
@@ -313,6 +319,7 @@ export function validatePresetSettings(toolId, settings) {
       presetId,
       outputFormat: settings.outputFormat,
       jpegBackgroundColor: rawBg.toUpperCase(),
+      ...(targetSizeBytes === undefined ? {} : { targetSizeBytes }),
     };
   }
 

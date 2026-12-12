@@ -5,7 +5,6 @@ import { formatBytes } from "./pdfMerge.ts";
 
 export { formatBytes };
 
-export const MAX_IMAGE_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB per image
 export const MAX_TARGET_CANVAS_SIDE = 4096;
 
 export const QUALITY_STOPS = [30, 50, 70, 80, 90, 100] as const;
@@ -232,11 +231,6 @@ export function validateImageFileMetadata(
   }
   if (file.size <= 0) {
     throw new Error(`"${file.name}" is empty (0 bytes) and cannot be compressed.`);
-  }
-  if (file.size > MAX_IMAGE_FILE_SIZE_BYTES) {
-    throw new Error(
-      `"${file.name}" exceeds the ${formatBytes(MAX_IMAGE_FILE_SIZE_BYTES)} per-image limit.`
-    );
   }
   return mime;
 }
@@ -581,17 +575,19 @@ async function decodeImageForCanvas(
   }
 
   const objectUrl = URL.createObjectURL(file);
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const element = new Image();
-    element.onload = () => resolve(element);
-    element.onerror = () => reject(new Error(`Unable to decode "${file.name}".`));
-    element.src = objectUrl;
-  });
-
-  return {
-    source: img,
-    cleanup: () => URL.revokeObjectURL(objectUrl),
-  };
+  const img = new Image();
+  try {
+    img.src = objectUrl;
+    await img.decode();
+    return {
+      source: img,
+      cleanup: () => { img.removeAttribute("src"); URL.revokeObjectURL(objectUrl); },
+    };
+  } catch {
+    img.removeAttribute("src");
+    URL.revokeObjectURL(objectUrl);
+    throw new Error(`Unable to decode "${file.name}". The file may be damaged or too large for this device.`);
+  }
 }
 
 async function encodeImageOnCanvas(
@@ -718,7 +714,7 @@ export async function compressImageToTargetSize(
     };
   }
 
-  // Cap huge canvas dimensions safely (preserving aspect ratio) so 10-50 MB images do not OOM browser canvases
+  // Cap huge canvas dimensions safely (preserving aspect ratio) to keep the working canvas bounded for large photos
   const canvasSafe = computeBoundedDimensions(
     bounds.width,
     bounds.height,

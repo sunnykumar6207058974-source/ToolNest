@@ -180,6 +180,11 @@ export function parseImageResizerPresetSettings(
     return null;
   }
 
+  const targetSizeBytes = s.targetSizeBytes;
+  if (targetSizeBytes !== undefined &&
+      (typeof targetSizeBytes !== "number" || !Number.isInteger(targetSizeBytes) ||
+       targetSizeBytes < 1024 || targetSizeBytes > 100 * 1024 * 1024)) return null;
+
   const bg =
     typeof s.jpegBackgroundColor === "string" &&
     /^#[0-9A-Fa-f]{6}$/.test(s.jpegBackgroundColor.trim())
@@ -197,6 +202,7 @@ export function parseImageResizerPresetSettings(
     presetId,
     outputFormat: s.outputFormat as ImageResizerPresetSettings["outputFormat"],
     jpegBackgroundColor: bg,
+    ...(targetSizeBytes === undefined ? {} : { targetSizeBytes }),
   };
 }
 

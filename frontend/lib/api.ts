@@ -45,6 +45,7 @@ export interface ImageResizerPresetSettings {
   presetId: string | null;
   outputFormat: "original" | "image/jpeg" | "image/png" | "image/webp";
   jpegBackgroundColor: string;
+  targetSizeBytes?: number;
 }
 
 export type PresetSettings =

@@ -57,6 +57,12 @@ test("validates versioned image-compressor and image-resizer preset settings sch
   });
   assert.ok(validResize);
   assert.equal(validResize.jpegBackgroundColor, "#F2ECE0");
+  assert.equal(validResize.targetSizeBytes, undefined);
+  const limitedResize = { ...validResize, targetSizeBytes: 100 * 1024 };
+  assert.equal(parseImageResizerPresetSettings(limitedResize)?.targetSizeBytes, 100 * 1024);
+  for (const targetSizeBytes of [0, -1, 10.5, 101 * 1024 * 1024, "100", NaN]) {
+    assert.equal(parseImageResizerPresetSettings({ ...validResize, targetSizeBytes }), null);
+  }
 
   assert.equal(
     parseImageResizerPresetSettings({

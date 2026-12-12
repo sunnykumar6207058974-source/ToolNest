@@ -40,7 +40,6 @@ import {
 import {
   DEFAULT_JPEG_BACKGROUND,
   JPEG_BACKGROUND_SWATCHES,
-  MAX_IMAGE_FILE_SIZE_BYTES,
   MAX_RESIZE_DIMENSION,
   MAX_RESIZE_PERCENTAGE,
   MIN_RESIZE_DIMENSION,
@@ -67,6 +66,8 @@ import {
   type ResizeSizeDelta,
 } from "@/lib/imageResize";
 
+import { parseTargetSizeInput, type TargetSizeUnit } from "@/lib/imageCompress";
+
 interface ImageResizeResultState {
   downloadUrl: string;
   previewUrl: string;
@@ -78,6 +79,8 @@ interface ImageResizeResultState {
   outputDimensions: ImageDimensions;
   outputMimeType: string;
   sizeDelta: ResizeSizeDelta;
+  targetSizeBytes?: number;
+  targetReached?: boolean;
 }
 
 interface StagedResizeItem {
@@ -146,6 +149,11 @@ export function ImageResizerWorkbench() {
   const [jpegBackground, setJpegBackground] = useState<string>(
     DEFAULT_JPEG_BACKGROUND
   );
+  const [limitFileSize, setLimitFileSize] = useState(false);
+  const [targetSizeInput, setTargetSizeInput] = useState("100");
+  const [targetSizeUnit, setTargetSizeUnit] = useState<TargetSizeUnit>("KB");
+  const parsedTarget = useMemo(() => parseTargetSizeInput(targetSizeInput, targetSizeUnit), [targetSizeInput, targetSizeUnit]);
+  const targetSizeBytes = limitFileSize ? parsedTarget?.bytes : undefined;
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
@@ -215,6 +223,7 @@ export function ImageResizerWorkbench() {
         percentage: parsedPercentage ?? undefined,
         outputFormat,
         jpegBackgroundColor: jpegBackground,
+        targetSizeBytes,
       };
     }
 
@@ -227,6 +236,7 @@ export function ImageResizerWorkbench() {
         fitMode,
         outputFormat,
         jpegBackgroundColor: jpegBackground,
+        targetSizeBytes,
       };
     }
 
@@ -239,6 +249,7 @@ export function ImageResizerWorkbench() {
       fitMode: lockAspectRatio ? "exact" : fitMode,
       outputFormat,
       jpegBackgroundColor: jpegBackground,
+      targetSizeBytes,
     };
   }, [
     method,
@@ -251,9 +262,11 @@ export function ImageResizerWorkbench() {
     activePreset,
     outputFormat,
     jpegBackground,
+    targetSizeBytes,
   ]);
 
   const settingsValidationError = useMemo(() => {
+    if (limitFileSize && !parsedTarget) return "Enter a maximum output size between 1 KB and 100 MB.";
     if (method === "percentage") {
       if (
         parsedPercentage === null ||
@@ -301,6 +314,8 @@ export function ImageResizerWorkbench() {
     aspectAnchor,
     parsedWidth,
     parsedHeight,
+    limitFileSize,
+    parsedTarget,
   ]);
 
   const totalOriginalBytes = useMemo(
@@ -605,6 +620,8 @@ export function ImageResizerWorkbench() {
           outputDimensions: resized.outputDimensions,
           outputMimeType: resized.outputMimeType,
           sizeDelta: resized.sizeDelta,
+          targetSizeBytes: resized.targetSizeBytes,
+          targetReached: resized.targetReached,
         };
 
         successCount += 1;
@@ -815,8 +832,8 @@ export function ImageResizerWorkbench() {
                 </div>
 
                 <p className="mt-5 font-mono text-[11px] text-[#5F778A]">
-                  Supports JPG, JPEG, PNG, WebP · Max{" "}
-                  {formatBytes(MAX_IMAGE_FILE_SIZE_BYTES)} per image
+                  Supports JPG, JPEG, PNG, WebP ·{" "}
+                  Large files supported · limited by device memory
                 </p>
               </div>
             ) : (
@@ -836,8 +853,8 @@ export function ImageResizerWorkbench() {
                         : "Drop more images here"}
                     </p>
                     <p className="font-mono text-[11px] text-[#5F778A]">
-                      JPG, JPEG, PNG, WebP · Max{" "}
-                      {formatBytes(MAX_IMAGE_FILE_SIZE_BYTES)} per image
+                      JPG, JPEG, PNG, WebP ·{" "}
+                      Large files supported · limited by device memory
                     </p>
                   </div>
                 </div>
@@ -1011,6 +1028,11 @@ export function ImageResizerWorkbench() {
                             )}
                           </div>
 
+                          {res.targetSizeBytes !== undefined && <p role="status" className="text-sm">
+                            {res.targetReached
+                              ? `File size limit met: ${formatBytes(res.outputSize)} (maximum ${formatBytes(res.targetSizeBytes)}).`
+                              : `Closest result: ${formatBytes(res.outputSize)}. This exceeds your ${formatBytes(res.targetSizeBytes)} limit. Try JPEG or a higher limit.`}
+                          </p>}
                           {/* Dimension & File Size Comparison Grid */}
                           <dl className="grid grid-cols-2 gap-2.5 rounded-lg border border-[#B3AFA4]/50 bg-[#FAF9F6] p-3 sm:grid-cols-4">
                             <div>
@@ -1493,6 +1515,34 @@ export function ImageResizerWorkbench() {
               </p>
             ) : null}
 
+            <fieldset className="mt-6 min-w-0 space-y-3 rounded-xl border border-[#B3AFA4]/60 p-4" disabled={isResizingBatch}>
+              <legend className="text-sm font-medium">File size for document uploads</legend>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={limitFileSize} onChange={event => {
+                  setLimitFileSize(event.target.checked);
+                  invalidateResults();
+                }} className="accent-[#A56041]" />
+                Limit output file size
+              </label>
+              {limitFileSize && <>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="min-w-0 flex-1 text-xs">Maximum output size
+                    <input type="number" min="0.001" step="any" inputMode="decimal" value={targetSizeInput}
+                      onChange={event => { setTargetSizeInput(event.target.value); invalidateResults(); }}
+                      className="mt-1 block w-full min-w-0 rounded-lg border border-[#B3AFA4] p-2" />
+                  </label>
+                  <label className="text-xs">Size unit
+                    <select value={targetSizeUnit} onChange={event => {
+                      setTargetSizeUnit(event.target.value as TargetSizeUnit); invalidateResults();
+                    }} className="mt-1 block rounded-lg border border-[#B3AFA4] p-2">
+                      <option value="KB">KB</option><option value="MB">MB</option>
+                    </select>
+                  </label>
+                </div>
+                <p className="text-xs leading-relaxed">For example, reduce a 5–10 MB photo to 100 KB or less. JPEG is usually best for upload forms. Quality is reduced first, then dimensions if needed; check the final dimensions before uploading. The original file stays unchanged.</p>
+              </>}
+            </fieldset>
+
             {/* D. Output Format */}
             <fieldset className="mt-6 space-y-2" disabled={isResizingBatch}>
               <legend className="text-xs font-medium text-[#0A0908]">
@@ -1664,6 +1714,7 @@ export function ImageResizerWorkbench() {
                   presetId: method === "preset" ? selectedPresetId : null,
                   outputFormat,
                   jpegBackgroundColor: normalizeHexColor(jpegBackground),
+                  ...(targetSizeBytes === undefined ? {} : { targetSizeBytes }),
                 } satisfies ImageResizerPresetSettings
               }
               onSelectPresetId={setActivePresetId}
@@ -1688,6 +1739,11 @@ export function ImageResizerWorkbench() {
                 }
                 setOutputFormat(parsed.outputFormat);
                 setJpegBackground(parsed.jpegBackgroundColor);
+                setLimitFileSize(parsed.targetSizeBytes !== undefined);
+                if (parsed.targetSizeBytes !== undefined) {
+                  setTargetSizeInput(String(parsed.targetSizeBytes / 1024));
+                  setTargetSizeUnit("KB");
+                }
                 invalidateResults();
               }}
             />

@@ -35,7 +35,7 @@ test.describe("PDF Maker on mobile", () => {
     });
     const jpeg = Buffer.from(jpegBase64, "base64");
     expect(jpeg.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
-    await page.getByLabel("Add JPG or PNG images").setInputFiles(
+    await page.getByLabel("Add JPG, PNG or WebP images").setInputFiles(
       Array.from({ length: 21 }, (_, index) => ({
         name: `phone-scan-${index + 1}.jpg`,
         mimeType: "image/jpeg",

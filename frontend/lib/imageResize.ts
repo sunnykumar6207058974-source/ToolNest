@@ -1,5 +1,5 @@
 import {
-  MAX_IMAGE_FILE_SIZE_BYTES,
+  compressImageToTargetSize,
   createCompressedZipBlob,
   deduplicateFilename,
   extensionForMimeType,
@@ -10,7 +10,6 @@ import {
 } from "./imageCompress.ts";
 
 export {
-  MAX_IMAGE_FILE_SIZE_BYTES,
   createCompressedZipBlob as createResizedZipBlob,
   deduplicateFilename,
   extensionForMimeType,
@@ -119,6 +118,7 @@ export interface ResizeSettings {
   outputFormat: ResizeOutputFormat;
   jpegBackgroundColor?: string;
   quality?: number;
+  targetSizeBytes?: number;
 }
 
 export interface ResizePlan {
@@ -143,6 +143,8 @@ export interface ResizedImageResult {
   outputDimensions: ImageDimensions;
   outputMimeType: string;
   sizeDelta: ResizeSizeDelta;
+  targetSizeBytes?: number;
+  targetReached?: boolean;
 }
 
 export function parsePositiveIntegerInput(raw: string): number | null {
@@ -446,17 +448,19 @@ async function decodeOrientedImageSource(
   }
 
   const objectUrl = URL.createObjectURL(file);
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const element = new Image();
-    element.onload = () => resolve(element);
-    element.onerror = () => reject(new Error(`Unable to decode "${file.name}".`));
-    element.src = objectUrl;
-  });
-
-  return {
-    source: img,
-    cleanup: () => URL.revokeObjectURL(objectUrl),
-  };
+  const img = new Image();
+  try {
+    img.src = objectUrl;
+    await img.decode();
+    return {
+      source: img,
+      cleanup: () => { img.removeAttribute("src"); URL.revokeObjectURL(objectUrl); },
+    };
+  } catch {
+    img.removeAttribute("src");
+    URL.revokeObjectURL(objectUrl);
+    throw new Error(`Unable to decode "${file.name}". The file may be damaged or too large for this device.`);
+  }
 }
 
 type DrawingSurface = OffscreenCanvas | HTMLCanvasElement;
@@ -504,6 +508,7 @@ function drawWithMultiStepInterpolation(
         nextH
       );
 
+      for (const release of intermediateReleasers.splice(0)) release();
       currentSource = stepSurface.canvas;
       curSx = 0;
       curSy = 0;
@@ -651,6 +656,10 @@ export async function resizeImageFile(
     throw new Error("Image resizing runs locally inside the browser.");
   }
 
+  const targetBytes = settings.targetSizeBytes;
+  if (targetBytes !== undefined && (!Number.isInteger(targetBytes) || targetBytes < 1024 || targetBytes > 100 * 1024 * 1024)) {
+    throw new Error("Enter a maximum output size between 1 KB and 100 MB.");
+  }
   const plan = resolveResizePlan(originalDimensions, settings);
   const targetMime = resolveResizeMimeType(sourceMime, settings.outputFormat);
   const backgroundColor = normalizeHexColor(settings.jpegBackgroundColor);
@@ -661,7 +670,7 @@ export async function resizeImageFile(
 
   try {
     onProgress?.(55);
-    const blob = await encodeResizedSurface(
+    let blob = await encodeResizedSurface(
       decoded.source,
       plan,
       targetMime,
@@ -673,8 +682,22 @@ export async function resizeImageFile(
       throw new Error(`Resize failed to produce a valid image for "${file.name}".`);
     }
 
-    onProgress?.(90);
-    const actualDimensions = await readImageDimensions(blob);
+    // Release the full-size decoded source before the compression pass.
+    decoded.cleanup();
+    onProgress?.(60);
+    let actualDimensions = await readImageDimensions(blob);
+    if (targetBytes !== undefined && blob.size > targetBytes) {
+      const compressed = await compressImageToTargetSize(
+        new File([blob], file.name, { type: blob.type || targetMime }),
+        targetMime,
+        actualDimensions,
+        { bytes: targetBytes },
+        { outputFormat: "original" },
+        percent => onProgress?.(60 + Math.round(percent * 0.4))
+      );
+      blob = compressed.blob;
+      actualDimensions = compressed.outputDimensions;
+    }
     onProgress?.(100);
 
     return {
@@ -685,6 +708,10 @@ export async function resizeImageFile(
       outputDimensions: actualDimensions,
       outputMimeType: blob.type || targetMime,
       sizeDelta: computeSizeDelta(file.size, blob.size),
+      ...(targetBytes === undefined ? {} : {
+        targetSizeBytes: targetBytes,
+        targetReached: blob.size <= targetBytes,
+      }),
     };
   } finally {
     decoded.cleanup();

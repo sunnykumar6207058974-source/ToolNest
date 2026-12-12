@@ -399,9 +399,17 @@ test("health, auth security, CSRF, session persistence, presets CRUD, ownership,
         presetId: "instagram-square",
         outputFormat: "image/jpeg",
         jpegBackgroundColor: "#F2ECE0",
+        targetSizeBytes: 100 * 1024,
       },
     });
     assert.equal(createResizePreset.status, 201);
+    assert.equal(createResizePreset.data.preset.settings.targetSizeBytes, 100 * 1024);
+    const resizeReloaded = await userA.get(`/api/presets/${createResizePreset.data.preset.id}`);
+    assert.equal(resizeReloaded.data.preset.settings.targetSizeBytes, 100 * 1024);
+    const invalidLimit = await userA.patch(`/api/presets/${createResizePreset.data.preset.id}`, {
+      settings: { ...createResizePreset.data.preset.settings, targetSizeBytes: 0 },
+    });
+    assert.equal(invalidLimit.status, 400);
 
     // User B cannot read, mutate, use, or delete User A's preset
     const bGetA = await userB.get(`/api/presets/${presetAId}`);

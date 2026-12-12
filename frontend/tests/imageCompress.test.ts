@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import JSZip from "jszip";
 import {
-  MAX_IMAGE_FILE_SIZE_BYTES,
   QUALITY_STOPS,
   TARGET_SIZE_PRESETS,
   TARGET_SIZE_PRESETS_KB,
@@ -74,7 +73,7 @@ test("validates JPEG, PNG, and WebP magic-byte headers and rejects spoofed files
   assert.equal(hasValidImageHeader(textHeader, "image/webp"), false);
 });
 
-test("rejects empty, oversized, and unsupported image metadata", () => {
+test("accepts large image metadata while rejecting empty and unsupported files", () => {
   assert.throws(
     () =>
       validateImageFileMetadata({
@@ -85,15 +84,11 @@ test("rejects empty, oversized, and unsupported image metadata", () => {
     /empty/i
   );
 
-  assert.throws(
-    () =>
-      validateImageFileMetadata({
-        name: "huge.png",
-        type: "image/png",
-        size: MAX_IMAGE_FILE_SIZE_BYTES + 1,
-      }),
-    /exceeds/i
-  );
+  for (const size of [5, 10, 51, 200].map(mb => mb * 1024 * 1024)) {
+    assert.equal(validateImageFileMetadata({
+      name: "large.png", type: "image/png", size,
+    }), "image/png");
+  }
 
   assert.throws(
     () =>
