@@ -19,15 +19,13 @@ for (const width of [390, 1440]) {
       return left < top - 5 && right > bottom + 5;
     }).toBe(true);
 
-    await tools.getByRole("button", { name: "Pause tool scrolling" }).click();
-    const resume = tools.getByRole("button", { name: "Resume tool scrolling" });
-    await expect(resume).toBeVisible();
-    await expect.poll(() => tools.evaluate((nav) =>
-      nav.getAnimations({ subtree: true }).every((animation) => animation.playState === "paused")
-    )).toBe(true);
-    const [pausedTop] = await positions();
-    await resume.click();
-    await expect.poll(async () => (await positions())[0]).toBeLessThan(pausedTop - 5);
+    await expect(tools.locator("button")).toHaveCount(0);
+    const gaps = await tools.evaluate((nav) => Array.from(nav.children, (row) => {
+      const cards = Array.from(row.querySelectorAll("a"), (card) => card.getBoundingClientRect());
+      return cards.slice(1).map((card, i) => card.left - cards[i].right);
+    }).flat());
+    // Include the gap between the last tool and the start of the next copy.
+    for (const gap of gaps) expect(gap).toBeCloseTo(8, 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }

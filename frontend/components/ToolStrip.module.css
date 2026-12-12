@@ -1,14 +1,15 @@
 .row {
   /* Keep shadows and the hover lift inside the fade mask. */
-  padding-block: 0.4375rem;
+  --tool-gap: 0.5rem;
+  padding-block: calc(var(--tool-gap) / 2);
 }
 
 .group {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.75rem;
-  padding-inline: 0.375rem;
+  gap: var(--tool-gap);
+  padding-inline: calc(var(--tool-gap) / 2);
 }
 
 .group[aria-hidden="true"] {
@@ -31,8 +32,7 @@
     display: flex;
     flex: none;
     flex-wrap: nowrap;
-    min-width: 100%;
-    justify-content: space-around;
+    width: max-content;
     animation: scroll-tools 36s linear infinite;
   }
 
@@ -41,7 +41,6 @@
     animation-delay: -2s;
   }
 
-  [data-paused="true"] .row .group,
   .row:active .group {
     animation-play-state: paused;
   }

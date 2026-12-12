@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Pause, Play, Search, X } from "lucide-react";
+import { ArrowUpRight, Search, X } from "lucide-react";
 import { ToolCard } from "@/components/ToolCard";
 import { ToolIcon } from "@/components/ToolIcon";
 import {
@@ -43,47 +43,35 @@ const STRIP_ROW_TWO: StripChip[] = [
 ];
 
 function ToolStrip() {
-  const [paused, setPaused] = useState(false);
-  const ControlIcon = paused ? Play : Pause;
-
   return (
-    <nav aria-label="Quick tools" className="relative mx-auto max-w-[1400px] pb-14 sm:pb-16">
-      <div data-paused={paused}>
-        {[STRIP_ROW_ONE, STRIP_ROW_TWO].map((row) => (
-          <div className={styles.row} key={row[0].label}>
-            {[false, true].map((copy) => (
-              <div className={styles.group} key={String(copy)} aria-hidden={copy}>
-                {row.map((chip) => (
-                  <Link
-                    key={chip.label}
-                    href={chip.href}
-                    tabIndex={copy ? -1 : undefined}
-                    className="inline-flex shrink-0 items-center gap-2.5 rounded-xl border border-[#B3AFA4]/40 bg-[#FAF9F6] px-3.5 py-2.5 shadow-[0_2px_10px_-4px_rgba(10,9,8,0.08)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#A56041]"
+    <nav aria-label="Quick tools" className="mx-auto max-w-[1400px] pb-8 sm:pb-10">
+      {[STRIP_ROW_ONE, STRIP_ROW_TWO].map((row) => (
+        <div className={styles.row} key={row[0].label}>
+          {/* Two repeats fill wide screens even at the end of the loop. */}
+          {[0, 1, 2].map((copy) => (
+            <div className={styles.group} key={copy} aria-hidden={copy > 0}>
+              {row.map((chip) => (
+                <Link
+                  key={chip.label}
+                  href={chip.href}
+                  tabIndex={copy > 0 ? -1 : undefined}
+                  className="inline-flex shrink-0 items-center gap-2.5 rounded-xl border border-[#B3AFA4]/40 bg-[#FAF9F6] px-3.5 py-2.5 shadow-[0_2px_10px_-4px_rgba(10,9,8,0.08)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#A56041]"
+                >
+                  <span
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#F4F4EF]"
+                    style={{ backgroundColor: chip.color }}
                   >
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#F4F4EF]"
-                      style={{ backgroundColor: chip.color }}
-                    >
-                      <ToolIcon icon={chip.icon} className="h-3.5 w-3.5" />
-                    </span>
-                    <span className="text-[13px] font-medium whitespace-nowrap text-[#0A0908]">
-                      {chip.label}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-      <button
-        type="button"
-        aria-label={paused ? "Resume tool scrolling" : "Pause tool scrolling"}
-        onClick={() => setPaused(!paused)}
-        className="absolute bottom-2 left-1/2 flex size-10 -translate-x-1/2 items-center justify-center rounded-full text-ink-secondary hover:bg-surface-raised hover:text-ink motion-reduce:hidden sm:bottom-3"
-      >
-        <ControlIcon className="size-4" aria-hidden="true" />
-      </button>
+                    <ToolIcon icon={chip.icon} className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-[13px] font-medium whitespace-nowrap text-[#0A0908]">
+                    {chip.label}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
     </nav>
   );
 }
@@ -188,7 +176,7 @@ export function HomeExperience() {
             Get started for free in your browser, without an account.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
             <Link
               href="/tools/pdf-merger"
               className="inline-flex items-center gap-2 rounded-full bg-[#0A0908] px-6 py-3 text-sm font-medium text-[#F4F4EF] transition-colors duration-150 hover:bg-[#614035] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A56041]"
