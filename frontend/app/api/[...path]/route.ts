@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 function resolveBackendBaseUrl(): string {
   const raw = (process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:4000").trim();
@@ -64,8 +64,12 @@ async function proxyToBackend(req: NextRequest) {
       responseHeaders.append("set-cookie", cookieLine);
     }
 
-    const payloadBuffer = await upstreamRes.arrayBuffer();
-    return new NextResponse(payloadBuffer, {
+    // Stream private downloads through both hops without buffering a 100 MB response.
+    if (req.nextUrl.pathname.startsWith("/api/files/")) {
+      responseHeaders.set("X-Content-Type-Options", "nosniff");
+      responseHeaders.set("Cache-Control", "private, no-store");
+    }
+    return new NextResponse(upstreamRes.body, {
       status: upstreamRes.status,
       headers: responseHeaders,
     });

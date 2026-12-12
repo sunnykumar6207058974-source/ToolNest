@@ -46,4 +46,4 @@ Set PUBLIC_APP_URL to the public HTTPS frontend origin, INVITE_FROM_EMAIL to a s
 
 ## Private file storage
 
-Signed-in resize, compression and PDF merge results are saved in the user's private SQLite file collection. Keep the backend database on persistent storage across deploys. The dashboard supports download and deletion. Each saved result can be up to 100 MiB, with 1 GiB of private files per account.
+Signed-in users can upload PDFs and images from My private files, save a PDF Maker result or automatically save resized, compressed and merged files. The dashboard supports preview, download and deletion. Each result can be up to 100 MiB. The account quota is 1 GiB, subject to available shared capacity. Keep the database and private Blob store across deployments. See [My private files](DEPLOYMENT.md#my-private-files) for setup and recovery.

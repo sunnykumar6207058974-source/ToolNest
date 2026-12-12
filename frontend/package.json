@@ -13,6 +13,7 @@
     "test:upi:mobile": "playwright test --config=playwright.razorpay.config.ts"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "browser-image-compression": "^2.0.2",
     "jszip": "^3.10.2",
     "lucide-react": "^1.86.0",
