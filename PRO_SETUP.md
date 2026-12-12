@@ -10,6 +10,22 @@ Configure the HTTPS webhook path `/api/billing/razorpay/webhook` with a separate
 
 Use Razorpay test checkout to verify a first charge, repeat charge, pending/halted state, end-of-cycle cancellation and a duplicate webhook delivery before switching to live keys. A public site/domain, Razorpay account activation, a priced plan, webhook delivery, and actual gateway testing remain operator setup. This task did not activate live billing.
 
+## Mobile UPI checkout test
+
+Run this from the repository root to check the deployed ToolNest site against Razorpay Test Mode.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend run test:upi:mobile
+```
+
+The first two commands are for setup on a new checkout. On macOS the test uses installed Chrome when available. Playwright emulates an iPhone 16 in Chromium. No local server, database login or Razorpay secrets are needed.
+
+The test checks the ₹100 Test Mode plan, creates a unique QA account and Free workspace, then selects **Pay once → Apps & UPI ID** and enters `success@razorpay` in Razorpay’s hosted form. It requires a test key before entering payment details. It checks the order callback, a 30-day expiry, no subscription, and Pro access after reloading. If checkout only offers a QR code, the test fails without switching methods.
+
+Each run signs out and leaves its QA account, workspace and test transaction on the deployed site. Run it explicitly when checking a release. Routine CI runs the isolated billing tests in `frontend/e2e/upi-billing.spec.ts` and never needs to open hosted checkout.
+
 ## Workspace behavior
 
 Open `/pro`, sign in, and create your workspace. An active subscription unlocks cloud assets and team invitations. In Image Pack Studio, name and save the current settings to the workspace. Other members/devices signed into that workspace can apply them. Logo uploads require an explicit checkbox and are visible to workspace members. Source photos/documents never upload. Recipe settings and logo files intentionally do upload, so the privacy page describes this exception.
