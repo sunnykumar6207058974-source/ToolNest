@@ -12,7 +12,7 @@ async function downloadBytes(page: Page, link: Locator, filename: string) {
   return readFile(path);
 }
 
-test("PDF Maker saves the same downloadable PDF across logout and login", async ({ page, browser, baseURL }) => {
+test("Saved PDF cards support preview, download and deletion after signing back in", async ({ page, browser, baseURL }) => {
   const email = `pdf-test-${randomUUID()}@example.com`;
   const password = randomUUID() + "Aa1!";
   const filename = "private-scans.pdf";
@@ -23,9 +23,10 @@ test("PDF Maker saves the same downloadable PDF across logout and login", async 
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create Account" }).click();
   await expect(page.getByRole("heading", { name: "PDF Maker", exact: true })).toBeVisible();
-  await page.getByLabel("Add JPG, PNG or WebP images").setInputFiles({
-    name: "test-scan.png", mimeType: "image/png", buffer: makePngBuffer({ width: 20, height: 30 }),
-  });
+  await page.getByLabel("Add JPG, PNG or WebP images").setInputFiles([
+    { name: "front.png", mimeType: "image/png", buffer: makePngBuffer({ width: 20, height: 30 }) },
+    { name: "back.png", mimeType: "image/png", buffer: makePngBuffer({ width: 30, height: 20 }) },
+  ]);
   let uploads = 0;
   page.on("request", request => {
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/files") uploads++;
@@ -39,25 +40,68 @@ test("PDF Maker saves the same downloadable PDF across logout and login", async 
   await save.click();
   await expect(page.getByText(filename + " saved privately to your dashboard.")).toBeVisible();
   const original = await downloadBytes(page, page.getByRole("link", { name: "Download PDF" }), filename);
-  expect((await PDFDocument.load(original)).getPageCount()).toBe(1);
+  expect((await PDFDocument.load(original)).getPageCount()).toBe(2);
 
   expect(uploads).toBe(1);
   await page.getByRole("link", { name: "View dashboard" }).click();
   await expect(page.getByRole("heading", { name: "My private files" })).toBeVisible();
-  await expect(page.getByRole("link", { name: filename, exact: true })).toBeVisible();
+  await expect(page.getByRole("article", { name: filename })).toBeVisible();
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(page.getByRole("banner").getByRole("link", { name: "Login", exact: true })).toBeVisible();
 
   const session = await browser.newContext({ baseURL });
   try {
     const returning = await session.newPage();
+    const requests: string[] = [];
+    let downloads = 0;
+    returning.on("download", () => downloads++);
+    returning.on("request", request => {
+      if (new URL(request.url()).pathname.startsWith("/api/files/")) requests.push(request.url());
+    });
     await returning.goto("/login?next=%2Fdashboard");
     await returning.getByLabel("Email address").fill(email);
     await returning.getByLabel("Password", { exact: true }).fill(password);
     await returning.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(returning.getByRole("heading", { name: "My private files" })).toBeVisible();
-    const restored = await downloadBytes(returning, returning.getByRole("link", { name: filename, exact: true }), filename);
+    const card = returning.getByRole("article", { name: filename });
+    const title = card.getByRole("heading", { name: filename });
+    const preview = card.getByRole("button", { name: "Preview" });
+    const download = card.getByRole("link", { name: "Download " + filename });
+    const remove = card.getByRole("button", { name: "Delete " + filename });
+    await expect(title).toBeVisible();
+    for (const width of [1280, 320]) {
+      await returning.setViewportSize({ width, height: 800 });
+      const box = (await card.boundingBox())!;
+      const heading = (await title.boundingBox())!;
+      for (const action of [preview, download, remove]) {
+        const bounds = (await action.boundingBox())!;
+        expect(bounds.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+        expect(bounds.x).toBeGreaterThanOrEqual(box.x);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(box.x + box.width);
+        expect(await action.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+    }
+    expect(requests).toHaveLength(0);
+    await preview.click();
+    const dialog = returning.getByRole("dialog", { name: "Private file preview" });
+    await expect(dialog.getByLabel("PDF page 1", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Next page" }).click();
+    await expect(dialog.getByLabel("PDF page 2", { exact: true })).toBeVisible();
+    expect(downloads).toBe(0);
+    const fromPreview = await downloadBytes(returning, dialog.getByRole("link", { name: "Download" }), filename);
+    expect(fromPreview.equals(original)).toBe(true);
+    await dialog.getByRole("button", { name: "Close preview" }).click();
+    await expect(dialog).not.toBeVisible();
+    const restored = await downloadBytes(returning, download, filename);
     expect(restored.equals(original)).toBe(true);
+    returning.once("dialog", prompt => prompt.dismiss());
+    await remove.click();
+    await expect(card).toBeVisible();
+    returning.once("dialog", prompt => prompt.accept());
+    await remove.click();
+    await expect(returning.getByText(/No saved files yet/)).toBeVisible();
+    await returning.reload();
+    await expect(returning.getByText(/No saved files yet/)).toBeVisible();
   } finally {
     await session.close();
   }

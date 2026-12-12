@@ -44,7 +44,7 @@ export function PdfPreview({ url, children }: { url: string; children?: React.Re
       const pdfjs = await import("pdfjs-dist");
       if (!active) return;
       pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-      task = pdfjs.getDocument({ url, useSystemFonts: true });
+      task = pdfjs.getDocument({ url, useSystemFonts: true, withCredentials: !url.startsWith("blob:") });
       const document = await task.promise;
       if (active) setPdf(document);
     }
