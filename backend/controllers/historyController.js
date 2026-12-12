@@ -59,21 +59,21 @@ export function createHistoryController(db) {
   `);
 
   return {
-    list(req, res) {
+    async list(req, res) {
       const rawLimit = Number.parseInt(String(req.query.limit || "25"), 10);
       const limit = Number.isFinite(rawLimit)
         ? Math.min(100, Math.max(1, rawLimit))
         : 25;
-      const rows = listHistoryStmt.all(req.user.id, limit);
+      const rows = await listHistoryStmt.all(req.user.id, limit);
       res.status(200).json({ history: rows.map(serializeHistory) });
     },
 
-    create(req, res) {
+    async create(req, res) {
       const validated = validateHistoryInput(req.body);
       let resolvedPresetId = null;
 
       if (validated.presetId) {
-        const preset = findPresetOwnerStmt.get(validated.presetId);
+        const preset = await findPresetOwnerStmt.get(validated.presetId);
         if (!preset || preset.user_id !== req.user.id) {
           throw new HttpError(
             403,
@@ -87,7 +87,7 @@ export function createHistoryController(db) {
       const id = crypto.randomUUID();
       const nowIso = new Date().toISOString();
 
-      insertHistoryStmt.run(
+      await insertHistoryStmt.run(
         id,
         req.user.id,
         validated.toolId,
@@ -98,12 +98,12 @@ export function createHistoryController(db) {
         nowIso
       );
 
-      const created = findHistoryJoinedStmt.get(id);
+      const created = await findHistoryJoinedStmt.get(id);
       res.status(201).json({ entry: serializeHistory(created) });
     },
 
-    remove(req, res) {
-      const existing = findHistoryByIdStmt.get(req.params.id);
+    async remove(req, res) {
+      const existing = await findHistoryByIdStmt.get(req.params.id);
       if (!existing) {
         throw new HttpError(404, "HISTORY_NOT_FOUND", "History entry not found.");
       }
@@ -114,12 +114,12 @@ export function createHistoryController(db) {
           "You do not have permission to delete this entry."
         );
       }
-      deleteHistoryStmt.run(existing.id, req.user.id);
+      await deleteHistoryStmt.run(existing.id, req.user.id);
       res.status(200).json({ ok: true, id: existing.id });
     },
 
-    clearAll(req, res) {
-      clearHistoryStmt.run(req.user.id);
+    async clearAll(req, res) {
+      await clearHistoryStmt.run(req.user.id);
       res.status(200).json({ ok: true });
     },
   };

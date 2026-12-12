@@ -43,7 +43,7 @@ export function createAttachSessionMiddleware(db, config) {
     UPDATE sessions SET last_seen_at = ? WHERE id = ?
   `);
 
-  return function attachSession(req, res, next) {
+  return async function attachSession(req, res, next) {
     req.user = null;
     req.session = null;
 
@@ -53,7 +53,7 @@ export function createAttachSessionMiddleware(db, config) {
     }
 
     const tokenHash = hashSessionToken(rawToken);
-    const row = findSessionStmt.get(tokenHash);
+    const row = await findSessionStmt.get(tokenHash);
     if (!row) {
       clearSessionCookie(res, config);
       return next();
@@ -65,7 +65,7 @@ export function createAttachSessionMiddleware(db, config) {
       return next();
     }
 
-    touchSessionStmt.run(nowIso, row.session_id);
+    await touchSessionStmt.run(nowIso, row.session_id);
 
     req.user = {
       id: row.user_id,

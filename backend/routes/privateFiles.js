@@ -9,22 +9,22 @@ export function privateFiles(db) {
     res.set("Cache-Control", "private, no-store");
     next();
   });
-  router.get("/", (req, res) => {
-    const files = db.prepare("SELECT id,name FROM private_files WHERE owner=? ORDER BY rowid DESC").all(req.user.id);
+  router.get("/", async (req, res) => {
+    const files = await db.prepare("SELECT id,name FROM private_files WHERE owner=? ORDER BY rowid DESC").all(req.user.id);
     res.json({ files });
   });
-  router.post("/", express.raw({ type: "application/octet-stream", limit: "100mb" }), (req, res) => {
+  router.post("/", express.raw({ type: "application/octet-stream", limit: "100mb" }), async (req, res) => {
     const { name, owner } = req.query;
     if (owner !== req.user.id) return res.sendStatus(403);
     if (typeof name !== "string" || !name.trim() || name.length > 512 || !Buffer.isBuffer(req.body) || !req.body.length) return res.sendStatus(400);
-    const used = db.prepare("SELECT COALESCE(SUM(length(content)),0) AS bytes FROM private_files WHERE owner=?").get(owner);
+    const used = await db.prepare("SELECT COALESCE(SUM(length(content)),0) AS bytes FROM private_files WHERE owner=?").get(owner);
     if (used.bytes + req.body.length > 1024 ** 3) return res.status(413).json({error:{message:"Private storage is full. Delete older files from your dashboard."}});
     const id = randomUUID();
-    db.prepare("INSERT INTO private_files(id,owner,name,content) VALUES (?,?,?,?)").run(id, owner, name, req.body);
+    await db.prepare("INSERT INTO private_files(id,owner,name,content) VALUES (?,?,?,?)").run(id, owner, name, req.body);
     res.status(201).json({ id });
   });
-  router.get("/:id", (req, res) => {
-    const file = db.prepare("SELECT content FROM private_files WHERE id=? AND owner=?").get(req.params.id, req.user.id);
+  router.get("/:id", async (req, res) => {
+    const file = await db.prepare("SELECT content FROM private_files WHERE id=? AND owner=?").get(req.params.id, req.user.id);
     if (!file) return res.sendStatus(404);
     const bytes = Buffer.from(file.content);
     if (req.query.preview === "1") {
@@ -36,8 +36,8 @@ export function privateFiles(db) {
     }
     res.type("application/octet-stream").send(bytes);
   });
-  router.delete("/:id", (req, res) => {
-    db.prepare("DELETE FROM private_files WHERE id=? AND owner=?").run(req.params.id, req.user.id);
+  router.delete("/:id", async (req, res) => {
+    await db.prepare("DELETE FROM private_files WHERE id=? AND owner=?").run(req.params.id, req.user.id);
     res.json({ok:true});
   });
   return router;

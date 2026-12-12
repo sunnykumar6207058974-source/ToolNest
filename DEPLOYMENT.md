@@ -7,6 +7,48 @@ ToolNest runs two coordinated Node.js services behind a reverse proxy or Next.js
 
 ---
 
+## Vercel API with Turso and Razorpay Test Mode
+
+The Express function in `backend/api/index.js` uses remote libSQL. Its database
+lives outside the deployment. The local server and automated tests still use
+SQLite. Keep the API and frontend in separate Vercel projects. Deploy only the
+`backend` directory to the API project and keep data, backups, and secrets out
+of the build context.
+
+1. Connect the Turso integration to the API project in production only. Set
+   `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` there. Configure separate strong
+   `SESSION_SECRET` and `CSRF_SECRET` values and the exact HTTPS frontend origin
+   in `CORS_ORIGIN` and `PUBLIC_APP_URL`.
+2. Supply the API project with the Razorpay Test Mode key ID, key secret,
+   plan ID, and webhook secret listed below. This function rejects live keys.
+   Subscribe to `payment.captured`, `order.paid` and subscription lifecycle
+   events at the API origin plus `/api/billing/razorpay/webhook`. Leave all
+   provider secrets off the frontend and out of Git.
+3. With the intended Turso environment loaded securely, run
+   `npm --prefix backend run migrate:remote`. Before a migration, stop writes
+   and retain a consistent SQLite backup obtained using the SQLite backup API.
+   Confirm which snapshot the owner has designated as authoritative.
+4. Import only the approved backup using
+   `node backend/db/importSnapshot.js /absolute/path/to/backup.sqlite`.
+   The importer checks the schema, foreign keys, original pass dates and
+   all application rows including binary file contents before committing.
+   Imported browser sessions are revoked, so sign in again. The default
+   requires an empty destination. Only use `--append` after checking existing
+   rows, for example after isolated checkout testing. Any ID, email, or other
+   unique key conflict rolls back the entire import. The import fits small
+   snapshots in a single libSQL transaction. If provider limits are exceeded,
+   inspect the destination and prepare a separate staged migration.
+5. Check `/api/ready`, `/api/pro/plan`, paid access, file retrieval and
+   Test Mode checkout with a separate account before switching traffic.
+   Record the old deployment for rollback. Point the frontend's production
+   `BACKEND_INTERNAL_URL` at the verified API origin and promote the tested
+   deployment. Check the same paths through the public frontend and confirm
+   that signed deliveries get 2xx. Keep the backup until reconciliation is
+   complete. Never roll back to an empty ephemeral database.
+
+The file upload path goes through Vercel Functions. Their request and response
+limits also apply to saved private files. Browser-only exports can be larger.
+
 ## 1. Environment Variables & Security
 
 Copy the example files (never commit populated `.env` files):
