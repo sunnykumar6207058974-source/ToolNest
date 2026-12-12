@@ -10,10 +10,10 @@ export function createHealthController(db) {
       });
     },
 
-    readiness(_req, res) {
+    async readiness(_req, res) {
       try {
-        const probe = db.prepare("SELECT 1 AS ok").get();
-        const migrations = getAppliedMigrations(db);
+        const probe = await db.prepare("SELECT 1 AS ok").get();
+        const migrations = await getAppliedMigrations(db);
         if (!probe || probe.ok !== 1 || migrations.length === 0) {
           return res.status(503).json({
             status: "not_ready",

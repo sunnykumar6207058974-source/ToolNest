@@ -1,3 +1,4 @@
+import { writeTransaction } from "../db/remote.js";
 import crypto from "node:crypto";
 import express from "express";
 import { requireAuth } from "../middleware/auth.js";
@@ -187,17 +188,17 @@ export function createProService(db, env = process.env, transport = fetch) {
     return cachedPlan;
   }
 
-  const billing = (id) =>
-    db.prepare("SELECT * FROM pro_billing WHERE workspace_id=?").get(id);
+  const billing = (id, connection = db) =>
+    connection.prepare("SELECT * FROM pro_billing WHERE workspace_id=?").get(id);
 
-  function access(userId, workspaceId, ownerOnly = false, paidOnly = false) {
-    const member = db
+  async function access(userId, workspaceId, ownerOnly = false, paidOnly = false) {
+    const member = await db
       .prepare("SELECT * FROM pro_members WHERE user_id=? AND workspace_id=?")
       .get(userId, workspaceId);
     if (!member || (ownerOnly && member.role !== "owner")) {
       fail(403, "You do not have permission for this workspace.");
     }
-    if (paidOnly && !hasPro(billing(workspaceId))) {
+    if (paidOnly && !hasPro(await billing(workspaceId))) {
       fail(402, "An active Pro subscription is required.");
     }
     return member;
@@ -212,7 +213,7 @@ export function createProService(db, env = process.env, transport = fetch) {
     const task = previous
       .catch(() => {})
       .then(async () => {
-        const row = billing(workspaceId);
+        const row = await billing(workspaceId);
         if (!row?.subscription_id) {
           return row;
         }
@@ -222,7 +223,7 @@ export function createProService(db, env = process.env, transport = fetch) {
         if (sub.id !== row.subscription_id || sub.plan_id !== razorpayPlanId) {
           fail(502, "Subscription does not match the configured plan.");
         }
-        db.prepare(
+        await db.prepare(
           "UPDATE pro_billing SET status=?,current_end=? WHERE workspace_id=? AND subscription_id=?"
         ).run(sub.status, Number(sub.current_end) || 0, workspaceId, sub.id);
         return billing(workspaceId);
@@ -263,42 +264,36 @@ export function createProService(db, env = process.env, transport = fetch) {
     const pricing = await getPlanPricing().catch(() => null);
     const durationSeconds = pricing?.durationSeconds || 30 * 86400;
 
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const latest = db
+    return writeTransaction(db, async (tx) => {
+      const latest = await tx
         .prepare("SELECT * FROM pro_orders WHERE id=?")
         .get(orderRow.id);
       if (latest?.status === "paid") {
-        db.exec("COMMIT");
-        return billing(orderRow.workspace_id);
+        return billing(orderRow.workspace_id, tx);
       }
-      const used = db
+      const used = await tx
         .prepare("SELECT id FROM pro_orders WHERE payment_id=?")
         .get(payment.id);
       if (used) {
         fail(409, "Payment has already been applied.");
       }
 
-      db.prepare(
+      await tx.prepare(
         "UPDATE pro_orders SET status='paid',payment_id=?,paid_at=? WHERE id=?"
       ).run(payment.id, new Date().toISOString(), orderRow.id);
 
-      const currentBilling = billing(orderRow.workspace_id);
+      const currentBilling = await billing(orderRow.workspace_id, tx);
       const baseEnd =
         currentBilling && hasPro(currentBilling)
           ? currentBilling.current_end
           : Math.floor(Date.now() / 1000);
 
-      db.prepare(
+      await tx.prepare(
         "UPDATE pro_billing SET subscription_id=CASE WHEN status IN ('active','authenticated','pending','halted') THEN subscription_id ELSE NULL END,status='active',current_end=?,cancel_scheduled=0 WHERE workspace_id=?"
       ).run(baseEnd + durationSeconds, orderRow.workspace_id);
 
-      db.exec("COMMIT");
-      return billing(orderRow.workspace_id);
-    } catch (err) {
-      db.exec("ROLLBACK");
-      throw err;
-    }
+      return billing(orderRow.workspace_id, tx);
+    });
   }
 
   async function webhook(req, res) {
@@ -320,14 +315,14 @@ export function createProService(db, env = process.env, transport = fetch) {
       return res.status(400).json({ error: { message: "Missing event ID." } });
     }
     if (
-      db.prepare("SELECT id FROM pro_webhook_events WHERE id=?").get(eventId)
+      await db.prepare("SELECT id FROM pro_webhook_events WHERE id=?").get(eventId)
     ) {
       return res.json({ ok: true });
     }
 
     const event = JSON.parse(req.body.toString("utf8"));
     const subId = event.payload?.subscription?.entity?.id;
-    const subRow = db
+    const subRow = await db
       .prepare("SELECT workspace_id FROM pro_billing WHERE subscription_id=?")
       .get(subId || "");
 
@@ -338,7 +333,7 @@ export function createProService(db, env = process.env, transport = fetch) {
       const orderId =
         event.payload?.order?.entity?.id || payEntity?.order_id;
       const orderRow = orderId
-        ? db.prepare("SELECT * FROM pro_orders WHERE id=?").get(orderId)
+        ? await db.prepare("SELECT * FROM pro_orders WHERE id=?").get(orderId)
         : null;
 
       if (orderRow && orderRow.status !== "paid") {
@@ -357,7 +352,7 @@ export function createProService(db, env = process.env, transport = fetch) {
       }
     }
 
-    db.prepare("INSERT OR IGNORE INTO pro_webhook_events VALUES (?,?)").run(
+    await db.prepare("INSERT OR IGNORE INTO pro_webhook_events VALUES (?,?)").run(
       eventId,
       new Date().toISOString()
     );
@@ -379,8 +374,8 @@ export function createProService(db, env = process.env, transport = fetch) {
   const router = express.Router();
   router.use(requireAuth);
 
-  router.get("/workspaces", (req, res) => {
-    const rows = db
+  router.get("/workspaces", async (req, res) => {
+    const rows = await db
       .prepare(
         "SELECT w.*,m.role,b.subscription_id,b.status,b.current_end,b.cancel_scheduled FROM pro_workspaces w JOIN pro_members m ON m.workspace_id=w.id LEFT JOIN pro_billing b ON b.workspace_id=w.id WHERE m.user_id=?"
       )
@@ -397,8 +392,8 @@ export function createProService(db, env = process.env, transport = fetch) {
     });
   });
 
-  router.post("/workspaces", (req, res) => {
-    const existing = db
+  router.post("/workspaces", async (req, res) => {
+    const existing = await db
       .prepare("SELECT id FROM pro_workspaces WHERE owner_id=?")
       .get(req.user.id);
     if (existing) {
@@ -406,52 +401,47 @@ export function createProService(db, env = process.env, transport = fetch) {
     }
 
     const id = crypto.randomUUID();
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.prepare("INSERT INTO pro_workspaces VALUES (?,?,?)").run(
+    await writeTransaction(db, async (tx) => {
+      await tx.prepare("INSERT INTO pro_workspaces VALUES (?,?,?)").run(
         id,
         req.user.id,
         `${req.user.name}'s workspace`
       );
-      db.prepare("INSERT INTO pro_members VALUES (?,?,'owner')").run(
+      await tx.prepare("INSERT INTO pro_members VALUES (?,?,'owner')").run(
         id,
         req.user.id
       );
-      db.prepare("INSERT INTO pro_billing(workspace_id) VALUES (?)").run(id);
-      db.exec("COMMIT");
-    } catch (err) {
-      db.exec("ROLLBACK");
-      throw err;
-    }
+      await tx.prepare("INSERT INTO pro_billing(workspace_id) VALUES (?)").run(id);
+    });
     return res.status(201).json({ id });
   });
 
-  router.get("/:id/assets", (req, res) => {
-    access(req.user.id, req.params.id, false, true);
-    const assets = db
+  router.get("/:id/assets", async (req, res) => {
+    await access(req.user.id, req.params.id, false, true);
+    const assets = (await db
       .prepare("SELECT * FROM pro_assets WHERE workspace_id=? ORDER BY updated_at DESC")
-      .all(req.params.id)
+      .all(req.params.id))
       .map((asset) => ({ ...asset, data: JSON.parse(asset.data) }));
     res.json({ assets });
   });
 
-  router.post("/:id/assets", (req, res) => {
-    access(req.user.id, req.params.id, true, true);
+  router.post("/:id/assets", async (req, res) => {
+    await access(req.user.id, req.params.id, true, true);
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const { kind, name } = body;
     if (typeof name !== "string" || !name.trim() || name.length > 60) {
       fail(400, "Enter a name up to 60 characters.");
     }
     const data = validateAsset(kind, body.data);
-    const count = db
+    const count = (await db
       .prepare("SELECT count(*) AS n FROM pro_assets WHERE workspace_id=?")
-      .get(req.params.id).n;
+      .get(req.params.id)).n;
     if (count >= 100) {
       fail(400, "This workspace supports up to 100 assets.");
     }
 
     const id = crypto.randomUUID();
-    db.prepare("INSERT INTO pro_assets VALUES (?,?,?,?,?,?)").run(
+    await db.prepare("INSERT INTO pro_assets VALUES (?,?,?,?,?,?)").run(
       id,
       req.params.id,
       kind,
@@ -462,23 +452,23 @@ export function createProService(db, env = process.env, transport = fetch) {
     res.status(201).json({ id });
   });
 
-  router.delete("/:id/assets/:asset", (req, res) => {
-    access(req.user.id, req.params.id, true);
-    db.prepare("DELETE FROM pro_assets WHERE id=? AND workspace_id=?").run(
+  router.delete("/:id/assets/:asset", async (req, res) => {
+    await access(req.user.id, req.params.id, true);
+    await db.prepare("DELETE FROM pro_assets WHERE id=? AND workspace_id=?").run(
       req.params.asset,
       req.params.id
     );
     res.json({ ok: true });
   });
 
-  router.get("/:id/members", (req, res) => {
-    access(req.user.id, req.params.id);
-    const members = db
+  router.get("/:id/members", async (req, res) => {
+    await access(req.user.id, req.params.id);
+    const members = await db
       .prepare(
         "SELECT u.id,u.name,u.email,m.role FROM users u JOIN pro_members m ON m.user_id=u.id WHERE m.workspace_id=?"
       )
       .all(req.params.id);
-    const invites = db
+    const invites = await db
       .prepare(
         "SELECT id,email,expires_at FROM pro_invites WHERE workspace_id=? AND accepted_at IS NULL AND expires_at>?"
       )
@@ -487,7 +477,7 @@ export function createProService(db, env = process.env, transport = fetch) {
   });
 
   router.post("/:id/invites", async (req, res) => {
-    access(req.user.id, req.params.id, true, true);
+    await access(req.user.id, req.params.id, true, true);
     const email =
       typeof req.body?.email === "string"
         ? req.body.email.trim().toLowerCase()
@@ -495,17 +485,17 @@ export function createProService(db, env = process.env, transport = fetch) {
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       fail(400, "Enter a valid email.");
     }
-    const pending = db
+    const pending = (await db
       .prepare(
         "SELECT count(*) AS n FROM pro_invites WHERE workspace_id=? AND expires_at>? AND accepted_at IS NULL"
       )
-      .get(req.params.id, Date.now()).n;
+      .get(req.params.id, Date.now())).n;
     if (pending >= seats) {
       fail(400, "Revoke an existing invitation first.");
     }
 
     const token = crypto.randomBytes(32).toString("hex");
-    db.prepare("INSERT INTO pro_invites VALUES (?,?,?,?,?,NULL)").run(
+    await db.prepare("INSERT INTO pro_invites VALUES (?,?,?,?,?,NULL)").run(
       crypto.randomUUID(),
       req.params.id,
       email,
@@ -518,24 +508,23 @@ export function createProService(db, env = process.env, transport = fetch) {
     });
   });
 
-  router.delete("/:id/invites/:invite", (req, res) => {
-    access(req.user.id, req.params.id, true);
-    db.prepare("DELETE FROM pro_invites WHERE id=? AND workspace_id=?").run(
+  router.delete("/:id/invites/:invite", async (req, res) => {
+    await access(req.user.id, req.params.id, true);
+    await db.prepare("DELETE FROM pro_invites WHERE id=? AND workspace_id=?").run(
       req.params.invite,
       req.params.id
     );
     res.json({ ok: true });
   });
 
-  router.post("/accept", (req, res) => {
+  router.post("/accept", async (req, res) => {
     const token = typeof req.body?.token === "string" ? req.body.token : "";
     if (!/^[a-f0-9]{64}$/.test(token)) {
       fail(400, "Invalid invitation.");
     }
 
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const invite = db
+    const workspaceId = await writeTransaction(db, async (tx) => {
+      const invite = await tx
         .prepare("SELECT * FROM pro_invites WHERE token_hash=?")
         .get(hashToken(token));
       if (!invite) {
@@ -551,7 +540,7 @@ export function createProService(db, env = process.env, transport = fetch) {
         );
       }
       if (invite.accepted_at) {
-        const joined = db
+        const joined = await tx
           .prepare(
             "SELECT 1 FROM pro_members WHERE workspace_id=? AND user_id=?"
           )
@@ -562,8 +551,7 @@ export function createProService(db, env = process.env, transport = fetch) {
             "This invitation was already used. Ask the owner for a new link."
           );
         }
-        db.exec("COMMIT");
-        return res.json({ ok: true, workspaceId: invite.workspace_id });
+        return invite.workspace_id;
       }
       if (invite.expires_at <= Date.now()) {
         fail(
@@ -571,39 +559,36 @@ export function createProService(db, env = process.env, transport = fetch) {
           "Invitation expired after seven days. Ask the owner for a new link."
         );
       }
-      if (!hasPro(billing(invite.workspace_id))) {
+      if (!hasPro(await billing(invite.workspace_id, tx))) {
         fail(402, "The workspace needs an active subscription.");
       }
 
-      const member = db
+      const member = await tx
         .prepare("SELECT 1 FROM pro_members WHERE workspace_id=? AND user_id=?")
         .get(invite.workspace_id, req.user.id);
-      const count = db
+      const count = (await tx
         .prepare("SELECT count(*) AS n FROM pro_members WHERE workspace_id=?")
-        .get(invite.workspace_id).n;
+        .get(invite.workspace_id)).n;
       if (!member && count >= seats) {
         fail(400, "This workspace is full.");
       }
 
-      db.prepare("INSERT OR IGNORE INTO pro_members VALUES (?,?,'member')").run(
+      await tx.prepare("INSERT OR IGNORE INTO pro_members VALUES (?,?,'member')").run(
         invite.workspace_id,
         req.user.id
       );
-      db.prepare("UPDATE pro_invites SET accepted_at=? WHERE id=?").run(
+      await tx.prepare("UPDATE pro_invites SET accepted_at=? WHERE id=?").run(
         Date.now(),
         invite.id
       );
-      db.exec("COMMIT");
-      return res.json({ ok: true, workspaceId: invite.workspace_id });
-    } catch (err) {
-      db.exec("ROLLBACK");
-      throw err;
-    }
+      return invite.workspace_id;
+    });
+    res.json({ ok: true, workspaceId });
   });
 
-  router.delete("/:id/members/:member", (req, res) => {
-    access(req.user.id, req.params.id, true);
-    db.prepare(
+  router.delete("/:id/members/:member", async (req, res) => {
+    await access(req.user.id, req.params.id, true);
+    await db.prepare(
       "DELETE FROM pro_members WHERE workspace_id=? AND user_id=? AND role='member'"
     ).run(req.params.id, req.params.member);
     res.json({ ok: true });
@@ -632,7 +617,7 @@ export function createProService(db, env = process.env, transport = fetch) {
 
   router.post("/:id/checkout", async (req, res) => {
     const id = req.params.id;
-    access(req.user.id, id, true);
+    await access(req.user.id, id, true);
 
     const payload = await withCheckoutLock(id, async () => {
       const row = await sync(id);
@@ -657,7 +642,7 @@ export function createProService(db, env = process.env, transport = fetch) {
           customer_notify: 0,
           notes: { workspace_id: id },
         });
-        db.prepare(
+        await db.prepare(
           "UPDATE pro_billing SET subscription_id=?,status=?,current_end=0,cancel_scheduled=0 WHERE workspace_id=?"
         ).run(sub.id, sub.status, id);
       }
@@ -670,7 +655,7 @@ export function createProService(db, env = process.env, transport = fetch) {
 
   router.post("/:id/order-checkout", async (req, res) => {
     const id = req.params.id;
-    access(req.user.id, id, true);
+    await access(req.user.id, id, true);
 
     const payload = await withCheckoutLock(id, async () => {
       const row = await sync(id);
@@ -682,7 +667,7 @@ export function createProService(db, env = process.env, transport = fetch) {
       }
 
       const pricing = await getPlanPricing();
-      const existing = db
+      const existing = await db
         .prepare(
           "SELECT * FROM pro_orders WHERE workspace_id=? AND status='created' AND amount=? AND currency=? ORDER BY created_at DESC LIMIT 1"
         )
@@ -723,7 +708,7 @@ export function createProService(db, env = process.env, transport = fetch) {
         receipt,
         notes: { workspace_id: id, kind: "pro_pass" },
       });
-      db.prepare(
+      await db.prepare(
         "INSERT INTO pro_orders(id,workspace_id,amount,currency,status,created_at) VALUES (?,?,?,?,'created',?)"
       ).run(
         order.id,
@@ -745,8 +730,8 @@ export function createProService(db, env = process.env, transport = fetch) {
   });
 
   router.post("/:id/verify", async (req, res) => {
-    access(req.user.id, req.params.id, true);
-    const row = billing(req.params.id);
+    await access(req.user.id, req.params.id, true);
+    const row = await billing(req.params.id);
     const {
       razorpay_payment_id,
       razorpay_subscription_id,
@@ -768,7 +753,7 @@ export function createProService(db, env = process.env, transport = fetch) {
   });
 
   router.post("/:id/verify-order", async (req, res) => {
-    access(req.user.id, req.params.id, true);
+    await access(req.user.id, req.params.id, true);
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
       req.body || {};
     if (
@@ -778,7 +763,7 @@ export function createProService(db, env = process.env, transport = fetch) {
     ) {
       fail(400, "Payment verification failed.");
     }
-    const orderRow = db
+    const orderRow = await db
       .prepare("SELECT * FROM pro_orders WHERE id=? AND workspace_id=?")
       .get(razorpay_order_id, req.params.id);
     if (
@@ -797,13 +782,13 @@ export function createProService(db, env = process.env, transport = fetch) {
   });
 
   router.post("/:id/sync", async (req, res) => {
-    access(req.user.id, req.params.id, true);
+    await access(req.user.id, req.params.id, true);
     res.json({ billing: await sync(req.params.id) });
   });
 
   router.post("/:id/cancel", async (req, res) => {
-    access(req.user.id, req.params.id, true);
-    const row = billing(req.params.id);
+    await access(req.user.id, req.params.id, true);
+    const row = await billing(req.params.id);
     if (!row?.subscription_id) {
       fail(400, "No subscription to cancel.");
     }
@@ -814,7 +799,7 @@ export function createProService(db, env = process.env, transport = fetch) {
           cancel_at_cycle_end: row.status === "active" ? 1 : 0,
         }
       );
-      db.prepare(
+      await db.prepare(
         "UPDATE pro_billing SET cancel_scheduled=1 WHERE workspace_id=?"
       ).run(req.params.id);
     }

@@ -79,8 +79,8 @@ export function createPresetsController(db) {
     DELETE FROM saved_presets WHERE id = ? AND user_id = ?
   `);
 
-  function loadOwnedPreset(presetId, userId) {
-    const row = findByIdStmt.get(presetId);
+  async function loadOwnedPreset(presetId, userId) {
+    const row = await findByIdStmt.get(presetId);
     if (!row) {
       throw new HttpError(404, "PRESET_NOT_FOUND", "Saved preset not found.");
     }
@@ -95,7 +95,7 @@ export function createPresetsController(db) {
   }
 
   return {
-    list(req, res) {
+    async list(req, res) {
       const toolId =
         typeof req.query.toolId === "string" ? req.query.toolId.trim() : "";
       const sort =
@@ -111,27 +111,27 @@ export function createPresetsController(db) {
 
       let rows;
       if (sort === "recent" && !toolId) {
-        rows = selectRecentByUserStmt.all(req.user.id, limit);
+        rows = await selectRecentByUserStmt.all(req.user.id, limit);
       } else if (toolId) {
-        rows = selectByUserAndToolStmt.all(req.user.id, toolId, limit);
+        rows = await selectByUserAndToolStmt.all(req.user.id, toolId, limit);
       } else {
-        rows = selectAllByUserStmt.all(req.user.id, limit);
+        rows = await selectAllByUserStmt.all(req.user.id, limit);
       }
 
       res.status(200).json({ presets: rows.map(serializePreset) });
     },
 
-    getOne(req, res) {
-      const row = loadOwnedPreset(req.params.id, req.user.id);
+    async getOne(req, res) {
+      const row = await loadOwnedPreset(req.params.id, req.user.id);
       res.status(200).json({ preset: serializePreset(row) });
     },
 
-    create(req, res) {
+    async create(req, res) {
       const validated = validateCreatePresetInput(req.body);
       const id = crypto.randomUUID();
       const nowIso = new Date().toISOString();
 
-      insertPresetStmt.run(
+      await insertPresetStmt.run(
         id,
         req.user.id,
         validated.toolId,
@@ -142,12 +142,12 @@ export function createPresetsController(db) {
         nowIso
       );
 
-      const created = findByIdStmt.get(id);
+      const created = await findByIdStmt.get(id);
       res.status(201).json({ preset: serializePreset(created) });
     },
 
-    update(req, res) {
-      const existing = loadOwnedPreset(req.params.id, req.user.id);
+    async update(req, res) {
+      const existing = await loadOwnedPreset(req.params.id, req.user.id);
       const patch = validateUpdatePresetInput(existing.tool_id, req.body);
 
       const nextName = patch.name ?? existing.name;
@@ -157,7 +157,7 @@ export function createPresetsController(db) {
         : existing.settings_json;
       const nowIso = new Date().toISOString();
 
-      updatePresetStmt.run(
+      await updatePresetStmt.run(
         nextName,
         nextSchemaVersion,
         nextSettingsJson,
@@ -166,21 +166,21 @@ export function createPresetsController(db) {
         req.user.id
       );
 
-      const updated = findByIdStmt.get(existing.id);
+      const updated = await findByIdStmt.get(existing.id);
       res.status(200).json({ preset: serializePreset(updated) });
     },
 
-    markUsed(req, res) {
-      const existing = loadOwnedPreset(req.params.id, req.user.id);
+    async markUsed(req, res) {
+      const existing = await loadOwnedPreset(req.params.id, req.user.id);
       const nowIso = new Date().toISOString();
-      markUsedStmt.run(nowIso, existing.id, req.user.id);
-      const updated = findByIdStmt.get(existing.id);
+      await markUsedStmt.run(nowIso, existing.id, req.user.id);
+      const updated = await findByIdStmt.get(existing.id);
       res.status(200).json({ preset: serializePreset(updated) });
     },
 
-    remove(req, res) {
-      const existing = loadOwnedPreset(req.params.id, req.user.id);
-      deletePresetStmt.run(existing.id, req.user.id);
+    async remove(req, res) {
+      const existing = await loadOwnedPreset(req.params.id, req.user.id);
+      await deletePresetStmt.run(existing.id, req.user.id);
       res.status(200).json({ ok: true, id: existing.id });
     },
   };

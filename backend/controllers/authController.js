@@ -61,7 +61,7 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
     UPDATE sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL
   `);
 
-  function issueSessionForUser(req, res, user) {
+  async function issueSessionForUser(req, res, user) {
     const rawToken = generateSessionToken();
     const tokenHash = hashSessionToken(rawToken);
     const nowMs = Date.now();
@@ -76,7 +76,7 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
         : null;
     const ipAddress = typeof req.ip === "string" ? req.ip.slice(0, 64) : null;
 
-    insertSessionStmt.run(
+    await insertSessionStmt.run(
       sessionId,
       user.id,
       tokenHash,
@@ -121,7 +121,7 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
 
     async register(req, res) {
       const { name, email, password } = validateRegisterInput(req.body);
-      const existing = findUserByEmailStmt.get(email);
+      const existing = await findUserByEmailStmt.get(email);
       if (existing) {
         throw new HttpError(
           409,
@@ -134,7 +134,7 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
       const nowIso = new Date().toISOString();
       const userId = crypto.randomUUID();
 
-      insertUserStmt.run(userId, name, email, passwordHash, nowIso, nowIso);
+      await insertUserStmt.run(userId, name, email, passwordHash, nowIso, nowIso);
 
       const user = {
         id: userId,
@@ -144,7 +144,7 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
         createdAt: nowIso,
       };
 
-      const { csrfToken } = issueSessionForUser(req, res, user);
+      const { csrfToken } = await issueSessionForUser(req, res, user);
 
       res.status(201).json({
         user,
@@ -154,7 +154,7 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
 
     async login(req, res) {
       const { email, password } = validateLoginInput(req.body);
-      const userRow = findUserByEmailStmt.get(email);
+      const userRow = await findUserByEmailStmt.get(email);
 
       const passwordMatches = await verifyPassword(
         password,
@@ -170,11 +170,11 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
       }
 
       if (req.session?.id) {
-        revokeSessionByIdStmt.run(new Date().toISOString(), req.session.id);
+        await revokeSessionByIdStmt.run(new Date().toISOString(), req.session.id);
       }
 
       const user = formatPublicUser(userRow);
-      const { csrfToken } = issueSessionForUser(req, res, user);
+      const { csrfToken } = await issueSessionForUser(req, res, user);
 
       res.status(200).json({
         user,
@@ -182,14 +182,14 @@ export function createAuthController(db, config, { proAvailable = false } = {}) 
       });
     },
 
-    logout(req, res) {
+    async logout(req, res) {
       const nowIso = new Date().toISOString();
       if (req.session?.id) {
-        revokeSessionByIdStmt.run(nowIso, req.session.id);
+        await revokeSessionByIdStmt.run(nowIso, req.session.id);
       } else {
         const rawToken = req.cookies?.[SESSION_COOKIE_NAME];
         if (rawToken && typeof rawToken === "string") {
-          revokeSessionByTokenHashStmt.run(nowIso, hashSessionToken(rawToken));
+          await revokeSessionByTokenHashStmt.run(nowIso, hashSessionToken(rawToken));
         }
       }
 
