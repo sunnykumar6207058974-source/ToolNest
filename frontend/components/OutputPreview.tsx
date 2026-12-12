@@ -29,7 +29,7 @@ export function ImagePreview({ url, name }: { url: string; name: string }) {
   </>;
 }
 
-export function PdfPreview({ url }: { url: string }) {
+export function PdfPreview({ url, children }: { url: string; children?: React.ReactNode }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [number, setNumber] = useState(1);
   const [zoom, setZoom] = useState(false);
@@ -95,5 +95,6 @@ export function PdfPreview({ url }: { url: string }) {
         <canvas ref={canvas} aria-label={`PDF page ${number}`} hidden={rendered !== number}
           className={zoom ? "h-auto w-[200%] max-w-none" : "mx-auto h-auto max-h-[64dvh] max-w-full"} />
       </div>}
+    {children && <div hidden={!failed && rendered !== number} className="mt-4">{children}</div>}
   </section>;
 }

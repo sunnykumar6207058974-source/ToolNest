@@ -26,13 +26,23 @@ test("PDF Maker saves the same downloadable PDF across logout and login", async 
   await page.getByLabel("Add JPG, PNG or WebP images").setInputFiles({
     name: "test-scan.png", mimeType: "image/png", buffer: makePngBuffer({ width: 20, height: 30 }),
   });
+  let uploads = 0;
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/files") uploads++;
+  });
   await page.getByLabel("PDF filename").fill(filename);
   await page.getByRole("button", { name: "Create PDF" }).click();
+  await expect(page.locator("canvas")).toBeVisible();
+  const save = page.getByRole("button", { name: "Save to dashboard" });
+  await expect(save).toBeVisible();
+  expect(uploads).toBe(0);
+  await save.click();
   await expect(page.getByText(filename + " saved privately to your dashboard.")).toBeVisible();
   const original = await downloadBytes(page, page.getByRole("link", { name: "Download PDF" }), filename);
   expect((await PDFDocument.load(original)).getPageCount()).toBe(1);
 
-  await page.goto("/dashboard");
+  expect(uploads).toBe(1);
+  await page.getByRole("link", { name: "View dashboard" }).click();
   await expect(page.getByRole("heading", { name: "My private files" })).toBeVisible();
   await expect(page.getByRole("link", { name: filename, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Log out", exact: true }).click();

@@ -62,6 +62,7 @@ test("rotate a photo, inspect the PDF pages and invalidate the old download on e
   const preview = page.getByRole("region", { name: "PDF preview" });
   const canvas = preview.locator("canvas");
   await expect(canvas).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save to dashboard" })).toHaveCount(0);
   await expect.poll(() => canvas.evaluate(c => c instanceof HTMLCanvasElement && c.height > c.width)).toBe(true);
   await preview.getByRole("button", { name: "Next page" }).click();
   await expect(preview.getByText("Page 2 of 2")).toBeVisible();

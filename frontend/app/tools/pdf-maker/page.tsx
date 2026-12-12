@@ -7,7 +7,7 @@ import { RelatedToolsStrip } from "@/components/RelatedToolsStrip";
 export const metadata: Metadata = {
   title: "PDF Maker",
   description:
-    "Arrange photos and scans into a PDF, with one image on each page. Signed-in results save to your private dashboard.",
+    "Arrange photos and scans into a PDF, with one image on each page. Sign in to save PDFs privately to your dashboard.",
   alternates: {
     canonical: "/tools/pdf-maker",
   },
@@ -35,7 +35,7 @@ export default function PdfMakerPage() {
             </Link>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B3AFA4]/65 bg-[#F4F4EF] px-3 py-1 font-mono text-[11px] text-[#5F778A]">
               <Lock className="h-3 w-3 text-[#614035]" aria-hidden="true" />
-              Signed-in results save to your private dashboard.
+              Sign in to save PDFs privately to your dashboard.
             </span>
           </div>
 
@@ -43,7 +43,7 @@ export default function PdfMakerPage() {
             PDF Maker
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[#57524B]">
-            Arrange photos and scans into a PDF, with one image on each page.
+            Arrange your photos, then preview the PDF before downloading or saving it.
           </p>
         </div>
       </section>
