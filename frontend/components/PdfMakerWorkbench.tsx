@@ -2,6 +2,7 @@
 
 import { PdfPreview } from "./OutputPreview";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { RotateCw } from "lucide-react";
 import { degrees, PDFDocument, PageSizes } from "pdf-lib";
 import { useAuth } from "./AuthProvider";
@@ -132,17 +133,51 @@ async function makePdf(pages: PageImage[], getPhoto: GetPhoto, onProgress: (mess
   return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" });
 }
 
+type CreatedPdf = { url: string; name: string; blob: Blob };
+
+function PdfActions({ result, owner }: { result: CreatedPdf; owner?: string }) {
+  const { save, message } = usePrivateSave(owner);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
+
+  async function saveToDashboard() {
+    if (status !== "idle") return;
+    setStatus("saving");
+    const saved = await save(result.blob, result.name);
+    setStatus(saved ? "saved" : "idle");
+  }
+
+  return <>
+    <div className="flex flex-wrap gap-3">
+      <a className="rounded-full bg-[#614035] px-5 py-3 text-white" href={result.url} download={result.name}>
+        Download PDF
+      </a>
+      {owner && (status === "saved" ? (
+        <Link href="/dashboard" className={button}>View dashboard</Link>
+      ) : (
+        <button type="button" className={button} disabled={status === "saving"} onClick={saveToDashboard}>
+          {status === "saving" ? "Saving…" : "Save to dashboard"}
+        </button>
+      ))}
+    </div>
+    {message && <p role="status" className="mt-3 break-words text-sm">{message}</p>}
+  </>;
+}
+
 export function PdfMakerWorkbench() {
   const { user } = useAuth();
-  const privateFiles = usePrivateSave(user?.id);
+  const preview = useRef<HTMLDivElement>(null);
   const [getPhoto] = useState(createPhotoQueue);
   const [pages, setPages] = useState<PageImage[]>([]);
   const [name, setName] = useState("document.pdf");
-  const [result, setResult] = useState<{ url: string; name: string } | null>(null);
+  const [result, setResult] = useState<CreatedPdf | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
-  useEffect(() => () => { if (result) URL.revokeObjectURL(result.url); }, [result]);
+  useEffect(() => {
+    if (!result) return;
+    preview.current?.focus();
+    return () => URL.revokeObjectURL(result.url);
+  }, [result]);
 
   function update(next: PageImage[]) {
     setPages(next);
@@ -157,9 +192,8 @@ export function PdfMakerWorkbench() {
     try {
       const blob = await makePdf(pages, getPhoto, setProgress);
       const filename = normalizePdfFilename(name.trim() || "document");
-      setResult({ url: URL.createObjectURL(blob), name: filename });
+      setResult({ blob, url: URL.createObjectURL(blob), name: filename });
       setProgress(`PDF ready: ${pages.length} pages.`);
-      void privateFiles.save(blob, filename);
     } catch (e) { setProgress(""); setError(e instanceof Error ? e.message : "Could not create PDF."); }
     finally { setBusy(false); }
   }
@@ -194,10 +228,10 @@ export function PdfMakerWorkbench() {
     </fieldset>
     {progress && <p role="status" className="break-words">{progress}</p>}
     {error && <p role="alert">{error}</p>}
-    {result && <>
-      <PdfPreview key={result.url} url={result.url} />
-      <a className="inline-block rounded-full bg-[#614035] px-5 py-3 text-white" href={result.url} download={result.name}>Download PDF</a>
-      <p role="status">{privateFiles.message}</p>
-    </>}
+    {result && <div ref={preview} tabIndex={-1} className="scroll-mt-24 outline-none">
+      <PdfPreview key={result.url} url={result.url}>
+        <PdfActions key={user?.id} owner={user?.id} result={result} />
+      </PdfPreview>
+    </div>}
   </div>;
 }

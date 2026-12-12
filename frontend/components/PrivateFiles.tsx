@@ -14,6 +14,7 @@ export function usePrivateSave(owner?: string) {
       await apiFetch("/api/files?" + new URLSearchParams({ name, owner }), { method: "POST", body: blob });
       if (request !== latestSave.current) return;
       setMessage(name + " saved privately to your dashboard.");
+      return true;
     } catch (error) {
       if (request !== latestSave.current) return;
       const detail =
