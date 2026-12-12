@@ -1,5 +1,6 @@
 "use client";
 
+import { ImagePreview } from "./OutputPreview";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Download, FolderArchive, ImagePlus, Save, X } from "lucide-react";
 import { useAuth } from "./AuthProvider";
@@ -921,6 +922,7 @@ export function ImagePackWorkbench({
                     {formatBytes(output.blob.size)}
                     {output.upscaled ? " · Enlarged" : ""}
                   </p>
+                  <div className="mt-3"><ImagePreview url={output.url} name={output.path.split("/").pop()!} /></div>
                   <button
                     type="button"
                     onClick={() =>

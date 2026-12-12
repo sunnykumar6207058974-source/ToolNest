@@ -1,5 +1,6 @@
 "use client";
 
+import { PdfPreview } from "./OutputPreview";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -206,8 +207,8 @@ export function PdfCompressorWorkbench() {
         (nextProgress) => setProgress(nextProgress)
       );
 
-      await privateFiles.save(compressed.metrics.isSmaller ? compressed.blob : stagedPdf.file, compressed.metrics.isSmaller ? buildCompressedFilename(stagedPdf.name) : stagedPdf.name);
-        if (compressed.metrics.isSmaller) {
+      void privateFiles.save(compressed.metrics.isSmaller ? compressed.blob : stagedPdf.file, compressed.metrics.isSmaller ? buildCompressedFilename(stagedPdf.name) : stagedPdf.name);
+      if (compressed.metrics.isSmaller) {
         const url = URL.createObjectURL(compressed.blob);
         activeObjectUrlRef.current = url;
         setResult({
@@ -686,6 +687,7 @@ export function PdfCompressorWorkbench() {
                 {result.pageCount === 1 ? "page" : "pages"}
               </p>
 
+              <PdfPreview key={result.downloadUrl} url={result.downloadUrl} />
               <div className="mt-5 space-y-2.5">
                 <a
                   href={result.downloadUrl}

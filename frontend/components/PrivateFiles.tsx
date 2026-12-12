@@ -1,16 +1,21 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { API_BASE, ApiError, apiFetch } from "@/lib/api";
 
 export function usePrivateSave(owner?: string) {
   const [message, setMessage] = useState("");
+  const latestSave = useRef(0);
   async function save(blob: Blob, name: string) {
     if (!owner) return;
+    const request = ++latestSave.current;
+    setMessage("Saving " + name + " privately…");
     try {
       await apiFetch("/api/files?" + new URLSearchParams({ name, owner }), { method: "POST", body: blob });
+      if (request !== latestSave.current) return;
       setMessage(name + " saved privately to your dashboard.");
     } catch (error) {
+      if (request !== latestSave.current) return;
       const detail =
         error instanceof ApiError && error.status === 413
           ? "File is larger than the server upload limit; download your local copy."

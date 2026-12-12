@@ -1,5 +1,6 @@
 "use client";
 
+import { ImagePreview } from "./OutputPreview";
 import {
   Suspense,
   useCallback,
@@ -35,7 +36,6 @@ import {
   recordToolHistorySafe,
 } from "@/lib/workspaceApi";
 import {
-  MAX_IMAGE_FILE_SIZE_BYTES,
   QUALITY_STOPS,
   TARGET_SIZE_PRESETS,
   buildCompressedImageFilename,
@@ -647,8 +647,8 @@ export function ImageCompressorWorkbench() {
                 </div>
 
                 <p className="mt-5 font-mono text-[11px] text-[#5F778A]">
-                  Supports JPG, JPEG, PNG, WebP · Max{" "}
-                  {formatBytes(MAX_IMAGE_FILE_SIZE_BYTES)} per image
+                  Supports JPG, JPEG, PNG, WebP ·{" "}
+                  Large files supported · limited by device memory
                 </p>
               </div>
             ) : (
@@ -668,8 +668,8 @@ export function ImageCompressorWorkbench() {
                         : "Drop more images here"}
                     </p>
                     <p className="font-mono text-[11px] text-[#5F778A]">
-                      JPG, JPEG, PNG, WebP · Max{" "}
-                      {formatBytes(MAX_IMAGE_FILE_SIZE_BYTES)} per image
+                      JPG, JPEG, PNG, WebP ·{" "}
+                      Large files supported · limited by device memory
                     </p>
                   </div>
                 </div>
@@ -946,6 +946,7 @@ export function ImageCompressorWorkbench() {
                             >
                               {res.downloadFilename}
                             </p>
+                            <ImagePreview url={res.downloadUrl} name={res.downloadFilename} />
                             <a
                               href={res.downloadUrl}
                               download={res.downloadFilename}
