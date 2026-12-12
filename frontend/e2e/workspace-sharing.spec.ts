@@ -73,8 +73,14 @@ test("a member accepts an owner's invite and exports with the shared recipe and 
     expect((await member.request.post("/api/auth/login", { headers: {"x-csrf-token":loginCsrf.csrfToken},
       data:{email,password:"Workspace-test-123!"} })).ok()).toBe(true);
     await member.goto("/dashboard");
-    const saved = member.getByRole("link", { name: /team-launch-.*\.png/ }).first();
+    const card = member.getByRole("article", { name: /team-launch-.*-600x600\.png$/ });
+    const saved = card.getByRole("link", { name: /Download/ });
     await expect(saved).toBeVisible();
+    await card.getByRole("button", { name: "Preview" }).click();
+    const dialog = member.getByRole("dialog", { name: "Private file preview" });
+    await expect.poll(() => dialog.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600);
+    await member.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
     const savedPath = (await saved.getAttribute("href"))!;
     const restored = await member.request.get(savedPath);
     expect((await restored.body()).subarray(0,8).toString("hex")).toBe("89504e470d0a1a0a");
