@@ -164,7 +164,7 @@ function DashboardWorkspace({ session }: { session: ReturnType<typeof useAuth> }
 
   return (
     <div className="space-y-8">
-      {user && <PrivateFiles key={user.id} />}
+      {user && <PrivateFiles key={user.id} owner={user.id} />}
       {/* Guest Sign-In Callout or Authenticated Banner */}
       {authLoading ? (
         <div className="flex items-center gap-2.5 rounded-2xl border border-[#B3AFA4]/55 bg-[#FAF9F6] p-6 text-sm text-[#57524B]">

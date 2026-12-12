@@ -1,9 +1,10 @@
 "use client";
 import Image from "next/image";
-import { Download, Eye, FileText, Trash2, X } from "lucide-react";
+import { Download, Eye, FileText, ImageIcon, Trash2, Upload, X } from "lucide-react";
 import { PdfPreview } from "./OutputPreview";
 import { useEffect, useRef, useState } from "react";
-import { API_BASE, ApiError, apiFetch } from "@/lib/api";
+import { API_BASE, apiFetch } from "@/lib/api";
+import { inlineBytes, savePrivateFile } from "@/lib/privateUpload";
 
 export function usePrivateSave(owner?: string) {
   const [message, setMessage] = useState("");
@@ -13,31 +14,42 @@ export function usePrivateSave(owner?: string) {
     const request = ++latestSave.current;
     setMessage("Saving " + name + " privately…");
     try {
-      await apiFetch("/api/files?" + new URLSearchParams({ name, owner }), { method: "POST", body: blob });
+      const result = await savePrivateFile(owner, name, blob, percent => {
+        if (request === latestSave.current) setMessage(percent >= 100
+          ? "Verifying " + name + "…"
+          : "Saving " + name + " privately… " + percent + "%");
+      });
       if (request !== latestSave.current) return;
       setMessage(name + " saved privately to your dashboard.");
-      return true;
+      return { id: result.id, name, size: blob.size };
     } catch (error) {
       if (request !== latestSave.current) return;
-      const detail =
-        error instanceof ApiError && error.status === 413
-          ? "File is larger than the server upload limit; download your local copy."
-          : error instanceof Error
-            ? error.message
-            : "";
-      setMessage(name + " could not be saved. Download your local copy. " + detail);
+      const detail = error instanceof Error ? error.message : "Try again.";
+      setMessage(name + " could not be saved. " + detail);
     }
   }
   return { save, message };
 }
 
-type SavedFile = { id: string; name: string };
+type SavedFile = { id: string; name: string; size?: number };
 
 const action = "inline-flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-medium transition-colors";
 const fileUrl = (file: SavedFile) => API_BASE + "/api/files/" + file.id;
 const isImage = (file: SavedFile) => /\.(png|jpe?g|webp)$/i.test(file.name);
 
-export function PrivateFiles() {
+export function PrivateFiles({ owner }: { owner: string }) {
+  const { save, message } = usePrivateSave(owner);
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  async function upload(file: File) {
+    setBusy(true);
+    try {
+      const saved = await save(file, file.name);
+      if (saved) setFiles(current => [saved, ...(current ?? [])]);
+    } finally {
+      setBusy(false);
+    }
+  }
   const [files, setFiles] = useState<SavedFile[] | null>(null);
   const [preview, setPreview] = useState<SavedFile | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -69,6 +81,20 @@ export function PrivateFiles() {
       <p className="text-sm text-[#57524B]">
         Only you can see these files. Preview a file before downloading it.
       </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input hidden type="file" ref={input} accept=".pdf,.jpg,.jpeg,.png,.webp"
+          aria-label="Private file" onChange={event => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void upload(file);
+          }} />
+        <button type="button" disabled={busy || files === null} onClick={() => input.current?.click()}
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#614035] px-4 text-sm font-medium text-white transition-colors hover:bg-[#462d25] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
+          <Upload size={16} aria-hidden="true" />{busy ? "Uploading…" : "Upload file"}
+        </button>
+        <span className="text-xs text-[#57524B]">PDF, JPG, PNG or WebP · Up to 100 MB each</span>
+      </div>
+      {message && <p role="status" className="text-sm [overflow-wrap:anywhere]">{message}</p>}
       {error && (
         <p role="alert" className="text-sm text-[#9C1F12]">
           {error}
@@ -78,7 +104,7 @@ export function PrivateFiles() {
         !error && <p role="status" className="text-sm text-ink-secondary">Loading files…</p>
       ) : files.length === 0 ? (
         <p className="rounded-xl border border-dashed border-muted/65 bg-surface p-4 text-sm text-ink-secondary">
-          No saved files yet. In PDF Maker, choose Save to dashboard to keep a copy here.
+          No saved files yet. Upload a file or choose Save to dashboard in PDF Maker.
         </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -86,7 +112,9 @@ export function PrivateFiles() {
             <article key={file.id} aria-label={file.name}
               className="flex min-w-0 flex-col justify-between rounded-2xl border border-muted/60 bg-surface p-3">
               <div className="flex items-center gap-3 px-1 pb-3 pt-1">
-                {isImage(file) ? (
+                {isImage(file) && (file.size ?? 0) > inlineBytes ? (
+                  <ImageIcon className="shrink-0 text-brown" size={38} aria-hidden="true" />
+                ) : isImage(file) ? (
                   <Image unoptimized width={64} height={64}
                     className="h-16 w-16 shrink-0 rounded-lg border border-muted/50 bg-white object-contain"
                     alt="" src={fileUrl(file) + "?preview=1"} />

@@ -46,8 +46,26 @@ of the build context.
    that signed deliveries get 2xx. Keep the backup until reconciliation is
    complete. Never roll back to an empty ephemeral database.
 
-The file upload path goes through Vercel Functions. Their request and response
-limits also apply to saved private files. Browser-only exports can be larger.
+### My private files
+
+Connect a **private** Vercel Blob store to the API project in the same region.
+Keep `BLOB_READ_WRITE_TOKEN` on the API only. Use a separate store for staging.
+Apply `006_private_uploads.sql` with the remote migration command before
+deploying the API, then deploy the frontend. Existing file rows stay in Turso.
+Local SQLite development works without a Blob token.
+
+For files over 2 MiB, the API reserves space for one hour and authorizes a
+direct upload to a single random object path. Uploads over 8 MiB use multipart
+transfer. The API checks ownership, size, content type and signature before
+retaining the file. Unfinished objects expire after one day. Downloads stream
+through the authenticated API. The 100 MiB file limit and 1 GiB account quota
+are subject to the shared store capacity. Monitor usage in the Vercel project.
+
+Use a separate test account to upload a PDF and a PNG in **Dashboard → My
+private files**. Sign out and back in, compare the SHA-256 of each download
+with the original, then delete those test files. For disaster recovery keep
+the private objects and the matching database backup together. The database
+alone contains only references to the large files.
 
 ## 1. Environment Variables & Security
 

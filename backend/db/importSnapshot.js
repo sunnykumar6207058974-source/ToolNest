@@ -5,7 +5,7 @@ import { remoteClient } from "./remote.js";
 
 // Parent rows must be inserted before child rows. This list also prevents
 // arbitrary table names in a snapshot from becoming executable SQL.
-const tables = [
+const originalTables = [
   "users", "sessions", "saved_presets", "workspace_history", "pro_interest",
   "pro_workspaces", "pro_members", "pro_assets", "pro_invites", "pro_billing",
   "pro_webhook_events", "pro_orders", "private_files",
@@ -35,6 +35,8 @@ export async function importSnapshot(client, filename, { append = false } = {}) 
       throw new Error("Snapshot integrity checks failed.");
     }
     const names = source.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").all();
+    const hasUploads = names.some(row => row.name === "private_uploads");
+    const tables = hasUploads ? [...originalTables, "private_uploads"] : originalTables;
     const expected = [...tables, "schema_migrations"];
     if (names.length !== expected.length || names.some(row => !expected.includes(row.name))) {
       throw new Error("Unexpected snapshot schema.");
@@ -42,7 +44,10 @@ export async function importSnapshot(client, filename, { append = false } = {}) 
     const versions = "SELECT version FROM schema_migrations ORDER BY version";
     const migrations = source.prepare(versions).all().map(row => row.version);
     const remote = (await client.execute(versions)).rows.map(row => row.version);
-    if (JSON.stringify(migrations) !== JSON.stringify(remote)) throw new Error("Migration mismatch.");
+    // Accept verified backups from immediately before the additive upload migration.
+    const compatible = !hasUploads && remote.at(-1) === "006_private_uploads.sql"
+      ? remote.slice(0, -1) : remote;
+    if (JSON.stringify(migrations) !== JSON.stringify(compatible)) throw new Error("Migration mismatch.");
 
     const now = new Date().toISOString();
     const data = tables.map(table => {

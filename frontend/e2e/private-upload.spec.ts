@@ -1,0 +1,35 @@
+import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import { makePngBuffer } from "./fixtures";
+
+test("dashboard requests an upload for a large image, previews it and returns identical bytes", async ({ page }) => {
+  await page.goto("/signup?next=%2Fdashboard");
+  await page.getByLabel("Full name").fill("Storage QA");
+  await page.getByLabel("Email address").fill("upload-" + randomUUID() + "@example.com");
+  await page.getByLabel("Password", { exact: true }).fill(randomUUID() + "Aa1!");
+  await page.getByRole("button", { name: "Create Account" }).click();
+  const upload = page.getByRole("button", { name: "Upload file", exact: true });
+  await expect(upload).toBeEnabled();
+  const filename = "large-scan.png";
+  const buffer = makePngBuffer({ width: 1200, height: 960, noisy: true });
+  expect(buffer.length).toBeGreaterThan(2 * 1024 * 1024);
+  const request = page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/api/files/uploads");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), upload.click()]);
+  await chooser.setFiles({ name: filename, mimeType: "image/png", buffer });
+  expect((await request).postDataJSON()).toMatchObject({ name: filename, size: buffer.length });
+  await expect(page.getByText(filename + " saved privately to your dashboard.")).toBeVisible();
+  await page.reload();
+  const card = page.getByRole("article", { name: filename });
+  await card.getByRole("button", { name: "Preview" }).click();
+  const dialog = page.getByRole("dialog", { name: "Private file preview" });
+  await expect(dialog.getByRole("img", { name: filename })).toHaveJSProperty("naturalWidth", 1200);
+  await dialog.getByRole("button", { name: "Close preview" }).click();
+  const [result] = await Promise.all([page.waitForEvent("download"), card.getByRole("link", { name: "Download " + filename }).click()]);
+  expect(result.suggestedFilename()).toBe(filename);
+  const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+  expect(digest(await readFile(await result.path()))).toBe(digest(buffer));
+  page.once("dialog", d => d.accept());
+  await card.getByRole("button", { name: "Delete " + filename }).click();
+  await expect(card).toHaveCount(0);
+});
