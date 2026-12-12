@@ -68,7 +68,7 @@ async function inspectImageDimensionsAndCornerPixel(
 }
 
 test.describe("ToolNest Full-Stack E2E", () => {
-  test("SEO endpoints, metadata, pricing honest Pro status, and guest access across all 5 tools", async ({
+  test("Public SEO metadata, private routes, pricing and guest tool access", async ({
     page,
     request,
   }) => {
@@ -78,6 +78,8 @@ test.describe("ToolNest Full-Stack E2E", () => {
     const sitemapRes = await request.get("/sitemap.xml");
     expect(sitemapRes.status()).toBe(200);
     const sitemapText = await sitemapRes.text();
+    expect(sitemapText).toContain("/tools/pdf-maker");
+    expect(sitemapText).toContain("/tools/image-pack");
     expect(sitemapText).toContain("/tools/pdf-merger");
     expect(sitemapText).toContain("/tools/image-resizer");
     expect(sitemapText).toContain("/tools/word-counter");
@@ -90,19 +92,30 @@ test.describe("ToolNest Full-Stack E2E", () => {
     expect(robotsText).toContain("Disallow: /dashboard");
     expect(robotsText).toContain("Disallow: /login");
 
-    for (const privateRoute of ["/dashboard", "/login", "/signup"]) {
+    await page.goto("/");
+    const site = JSON.parse(await page.locator('script[type="application/ld+json"]').first().innerText());
+    expect(site).toMatchObject({ "@type": "WebSite", name: "ToolNest" });
+    expect(sitemapText).toContain("<loc>" + site.url + "</loc>");
+    expect(robotsText).toContain("Sitemap: " + site.url + "sitemap.xml");
+    expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toBe(new URL(site.url).origin);
+
+    for (const privateRoute of ["/dashboard", "/login", "/signup", "/pro"]) {
       await page.goto(privateRoute);
       const robotsMeta = page.locator('meta[name="robots"]');
       await expect(robotsMeta).toHaveAttribute("content", /noindex/i);
+      await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     }
 
     await page.goto("/pricing");
-    await expect(page.getByText("₹100", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText(/Razorpay Test Mode/)).toBeVisible();
+    await expect(page.getByText(/Pay ₹100 once for 30 days without renewal/)).toBeVisible();
     await expect(page.getByRole("link", { name: /Upgrade to Pro/i })).toBeVisible();
     await expect(page.getByRole("button", { name: "Register interest in Pro" })).toBeVisible();
 
     for (const toolRoute of [
       "/tools",
+      "/tools/pdf-maker",
+      "/tools/image-pack",
       "/tools/pdf-merger",
       "/tools/pdf-compressor",
       "/tools/image-compressor",

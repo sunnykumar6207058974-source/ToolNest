@@ -138,9 +138,8 @@ export function HomeExperience() {
           </h1>
 
           <p className="mx-auto mt-5 max-w-[35rem] text-[15px] leading-[1.65] text-[#57524B] sm:text-[17px]">
-            Prepare documents, optimize images, and export whole collections in
-            the sizes you need. Free everyday tools and repeatable workflows,
-            with your files kept on your device.
+            Create a PDF from photos, merge documents, or resize images to fit an upload limit.
+            Get started for free in your browser, without an account.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

@@ -27,14 +27,11 @@ const siteUrl = resolveSiteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "ToolNest — Online tools for everyday work",
+    default: "ToolNest — Free PDF Maker, Image Resizer & Online Tools",
     template: "%s — ToolNest",
   },
   description:
-    "Compress PDFs, merge documents, optimize and resize images, and count words right in your browser. Signed-in users can revisit saved results.",
-  alternates: {
-    canonical: "/",
-  },
+    "Create, merge and compress PDFs, resize photos to a target file size, and count words in your browser. Use the tools for free without signing up.",
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
@@ -45,7 +42,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "ToolNest",
-    title: "ToolNest — Online tools for everyday work",
+    title: "ToolNest — Free PDF Maker, Image Resizer & Online Tools",
     description:
       "Warm, browser-first PDF, image, and text tools built for everyday work with on-device processing.",
     url: "/",
@@ -60,7 +57,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "ToolNest — Online tools for everyday work",
+    title: "ToolNest — Free PDF Maker, Image Resizer & Online Tools",
     description:
       "Merge PDFs, compress files, resize images, and analyze text privately in your browser.",
   },
