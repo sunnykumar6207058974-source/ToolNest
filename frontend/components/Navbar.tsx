@@ -49,7 +49,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#B3AFA4]/35 bg-[#F2ECE0]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-3 sm:px-8">
         <BrandLogoLink />
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
@@ -71,7 +71,7 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2.5 lg:flex">
+        <div className="hidden items-center gap-2.5 lg:flex empty:hidden">
           {loading ? (
             <span
               aria-hidden="true"
@@ -96,23 +96,21 @@ export function Navbar() {
                 Log out
               </button>
             </>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="rounded-full px-3 py-1.5 text-sm font-medium text-[#57524B] transition-colors hover:text-[#0A0908]"
-              >
-                Login
-              </Link>
-              <Link
-                href="/signup"
-                className="rounded-full bg-[#0A0908] px-4 py-1.5 text-sm font-medium text-[#F4F4EF] transition-colors duration-150 hover:bg-[#614035] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A56041]"
-              >
-                Get Started
-              </Link>
-            </>
-          )}
+          ) : null}
         </div>
+
+        {!loading && !authenticated && (
+          <div className="ml-auto mr-2 flex items-center gap-1 text-xs font-medium sm:gap-2 sm:text-sm lg:mx-0">
+            <Link href="/login" onClick={() => setMobileOpen(false)}
+              className="rounded-full px-2 py-2 text-[#57524B] hover:bg-white sm:px-3">
+              Login
+            </Link>
+            <Link href="/signup" onClick={() => setMobileOpen(false)}
+              className="whitespace-nowrap rounded-full bg-[#0A0908] px-3 py-2 text-white hover:bg-[#614035] sm:px-4">
+              Sign up
+            </Link>
+          </div>
+        )}
 
         <button
           type="button"
@@ -171,24 +169,7 @@ export function Navbar() {
                 Log out
               </button>
             </div>
-          ) : (
-            <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#B3AFA4]/40 pt-4">
-              <Link
-                href="/login"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center rounded-full border border-[#B3AFA4]/70 bg-[#FAF9F6] px-3.5 py-2 text-sm font-medium text-[#0A0908] transition-colors hover:border-[#614035]"
-              >
-                Login
-              </Link>
-              <Link
-                href="/signup"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center rounded-full bg-[#0A0908] px-3.5 py-2 text-sm font-medium text-[#F4F4EF] transition-colors hover:bg-[#614035]"
-              >
-                Get Started
-              </Link>
-            </div>
-          )}
+          ) : null}
         </div>
       ) : null}
     </header>
