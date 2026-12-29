@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2, LogOut } from "lucide-react";
+import { Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, LogOut } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, sanitizeReturnTo } from "@/lib/api";
 
@@ -24,6 +24,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [visible, setVisible] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,7 +66,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         setError(err.message);
       } else {
         setError(
-          "Unable to reach ToolNest authentication service. Please check the backend server and try again."
+          "Could not connect to ToolNest. Check your connection and try again."
         );
       }
       setIsSubmitting(false);
@@ -89,7 +90,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       : "/signup";
 
   return (
-    <div className="rounded-2xl border border-[#B3AFA4]/60 bg-[#FAF9F6] p-7 shadow-[0_12px_32px_-20px_rgba(10,9,8,0.16)] sm:p-9">
+    <div className="rounded-2xl border border-[#B3AFA4]/60 bg-[#FAF9F6] p-5 shadow-[0_12px_32px_-20px_rgba(10,9,8,0.16)] sm:p-9">
       <div className="text-center">
         <span className="inline-flex rounded-full border border-[#B3AFA4]/55 bg-[#F2ECE0] px-3 py-1 font-mono text-[11px] font-medium tracking-[0.06em] text-[#5F778A] uppercase">
           {isSignup ? "Create Free Account" : "Account"}
@@ -99,7 +100,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[#57524B]">
           {isSignup
-            ? "Save compression and resize presets and keep lightweight activity history across sessions."
+            ? "Save your presets and access your files from any device."
             : "Sign in to access your ToolNest workspace, saved presets, and activity history."}
         </p>
       </div>
@@ -166,7 +167,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   placeholder="Alex Morgan"
-                  className="mt-1.5 w-full rounded-lg border border-[#B3AFA4]/75 bg-[#F4F4EF] px-3.5 py-2.5 text-sm text-[#0A0908] placeholder:text-[#B3AFA4] focus:border-[#A56041] focus:ring-2 focus:ring-[#A56041]/20 focus:outline-none disabled:opacity-60"
+                  className="mt-1.5 w-full rounded-lg border border-[#B3AFA4]/75 bg-[#F4F4EF] px-3.5 py-2.5 text-base text-[#0A0908] placeholder:text-[#B3AFA4] focus:border-[#A56041] focus:ring-2 focus:ring-[#A56041]/20 focus:outline-none disabled:opacity-60"
                 />
               </div>
             ) : null}
@@ -186,7 +187,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
-                className="mt-1.5 w-full rounded-lg border border-[#B3AFA4]/75 bg-[#F4F4EF] px-3.5 py-2.5 text-sm text-[#0A0908] placeholder:text-[#B3AFA4] focus:border-[#A56041] focus:ring-2 focus:ring-[#A56041]/20 focus:outline-none disabled:opacity-60"
+                className="mt-1.5 w-full rounded-lg border border-[#B3AFA4]/75 bg-[#F4F4EF] px-3.5 py-2.5 text-base text-[#0A0908] placeholder:text-[#B3AFA4] focus:border-[#A56041] focus:ring-2 focus:ring-[#A56041]/20 focus:outline-none disabled:opacity-60"
               />
             </div>
 
@@ -197,18 +198,28 @@ export function AuthForm({ mode }: AuthFormProps) {
               >
                 Password
               </label>
-              <input
-                id={`${mode}-password`}
-                type="password"
-                autoComplete={isSignup ? "new-password" : "current-password"}
-                disabled={isSubmitting}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder={
-                  isSignup ? "At least 8 characters" : "Enter your password"
-                }
-                className="mt-1.5 w-full rounded-lg border border-[#B3AFA4]/75 bg-[#F4F4EF] px-3.5 py-2.5 text-sm text-[#0A0908] placeholder:text-[#B3AFA4] focus:border-[#A56041] focus:ring-2 focus:ring-[#A56041]/20 focus:outline-none disabled:opacity-60"
-              />
+              <div className="relative mt-1.5">
+                <input
+                  id={`${mode}-password`}
+                  type={visible ? "text" : "password"}
+                  autoComplete={isSignup ? "new-password" : "current-password"}
+                  disabled={isSubmitting}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder={
+                    isSignup ? "At least 8 characters" : "Enter your password"
+                  }
+                  className="w-full pr-12 rounded-lg border border-[#B3AFA4]/75 bg-[#F4F4EF] px-3.5 py-2.5 text-base text-[#0A0908] placeholder:text-[#B3AFA4] focus:border-[#A56041] focus:ring-2 focus:ring-[#A56041]/20 focus:outline-none disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  onClick={() => setVisible(!visible)}
+                  className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-[#614035]"
+                >
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             </div>
 
             {!isSignup && <Link href="/forgot-password" className="inline-block text-sm text-[#614035] underline underline-offset-4">Forgot password?</Link>}
@@ -238,7 +249,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         </>
       )}
 
-      <p className="mt-6 border-t border-[#B3AFA4]/40 pt-5 text-center text-xs text-[#57524B]">
+      {!authenticated && <p className="mt-6 border-t border-[#B3AFA4]/40 pt-5 text-center text-xs text-[#57524B]">
         {isSignup ? "Already have an account? " : "New to ToolNest? "}
         <Link
           href={switchHref}
@@ -246,7 +257,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         >
           {isSignup ? "Sign in" : "Create an account"}
         </Link>
-      </p>
+      </p>}
     </div>
   );
 }

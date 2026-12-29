@@ -1,0 +1,36 @@
+import { randomUUID } from "node:crypto";
+import { test, expect } from "@playwright/test";
+
+test("create an account on mobile and sign in again on desktop", async ({ page }) => {
+  const email = randomUUID() + "@example.test";
+  const password = randomUUID() + "Aa1!";
+  const header = page.getByRole("banner");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/");
+  await expect(header.getByRole("link", { name: "Login" })).toBeInViewport();
+  await expect(header.getByRole("button", { name: "Open navigation menu" })).toBeInViewport({ ratio: 1 });
+  await header.getByRole("link", { name: "Sign up" }).click();
+  await page.getByLabel("Full name").fill("Casey Morgan");
+  await page.getByLabel("Email address").fill(email);
+  const field = page.getByLabel("Password", { exact: true });
+  await field.fill(password);
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(field).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(field).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.reload();
+  await header.getByRole("button", { name: "Open navigation menu" }).click();
+  await header.getByRole("button", { name: "Log out" }).click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await header.getByRole("link", { name: "Login" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await field.fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Invalid email or password");
+  await field.fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(header.getByText("Casey Morgan")).toBeVisible();
+});

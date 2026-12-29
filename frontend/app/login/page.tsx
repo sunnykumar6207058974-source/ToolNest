@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="border-b border-[#B3AFA4]/35 bg-[#F4F4EF] py-16 sm:py-24">
+    <main className="border-b border-[#B3AFA4]/35 bg-[#F4F4EF] py-6 sm:py-12">
       <div className="mx-auto max-w-md px-5 sm:px-6">
         <Suspense fallback={null}>
           <AuthForm mode="login" />
